@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAWZINET ACCOUNTING</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:#fff;font-family:Arial;padding:14px}
+header{background:#a71932;padding:22px;text-align:center;border-radius:13px}
+.card{background:#202a3a;padding:16px;border-radius:12px;margin-top:14px}
+input{width:100%;padding:12px;margin:6px 0;background:#111927;color:white;border:1px solid #46536a;border-radius:8px;font-size:16px}
+button{padding:12px;border:0;border-radius:8px;background:#b51f3b;color:white;margin:5px;cursor:pointer}
+.green{background:#168653}
+.blue{background:#2465a5}
+.service{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #455064}
+.service input{width:22px;height:22px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#303c52;padding:15px;border-radius:10px;text-align:center}
+.stat b{display:block;font-size:22px}
+.customer{background:#303c52;padding:13px;border-radius:10px;margin-top:10px}
+.total{font-size:23px;color:#66e0a3;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+<h1>FAWZINET</h1>
+<p>ACCOUNTING SYSTEM</p>
+</header>
+
+<div class="stats">
+<div class="stat">المشتركون<b id="count">0</b></div>
+<div class="stat">المقبوضات<b id="income">$0</b></div>
+</div>
+
+<div class="card">
+<h3>إضافة مشترك جديد</h3>
+<input id="name" placeholder="اسم الزبون">
+<input id="phone" placeholder="رقم الهاتف">
+<input id="address" placeholder="العنوان">
+
+<h3>اختيار الخدمات</h3>
+<div id="services"></div>
+
+<h3>إضافة خدمة جديدة</h3>
+<input id="newService" placeholder="اسم الخدمة">
+<input id="newPrice" type="number" placeholder="السعر بالدولار">
+<button class="blue" onclick="addService()">إضافة خدمة</button>
+
+<hr>
+<h3>الحسم</h3>
+<label>حسم بالنسبة المئوية %</label>
+<input id="discountPercent" type="number" min="0" max="100" value="0">
+<label>حسم بالدولار $</label>
+<input id="discountDollar" type="number" min="0" value="0">
+
+<p>مجموع الخدمات: <b id="subtotal">$0.00</b></p>
+<p>قيمة الحسم: <b id="discountTotal">$0.00</b></p>
+<p>الصافي الشهري:</p>
+<div class="total" id="net">$0.00</div>
+<button onclick="addCustomer()">حفظ المشترك</button>
+</div>
+
+<div class="card">
+<h3>المشتركون</h3>
+<input id="search" placeholder="ابحث عن زبون" oninput="showCustomers()">
+<div id="customers"></div>
+</div>
+
+<script>
+const initialServices=[
+{name:"10G",price:30},
+{name:"18G",price:35},
+{name:"21G",price:40},
+{name:"30G",price:45},
+{name:"Fiber",price:5},
+{name:"Cablevision Plus",price:8},
+{name:"IP TV",price:10},
+{name:"اشتراك كهرباء 160$",price:160},
+{name:"اشتراك كهرباء 80$",price:80}
+];
+
+let services=JSON.parse(localStorage.getItem("fawzi_services")||"null")||initialServices;
+let customers=JSON.parse(localStorage.getItem("fawzi_customers")||"[]");
+
+function money(n){return "$"+Number(n).toFixed(2)}
+function save(){
+localStorage.setItem("fawzi_services",JSON.stringify(services));
+localStorage.setItem("fawzi_customers",JSON.stringify(customers));
+showCustomers();
+}
+
+function drawServices(){
+let box=document.getElementById("services");
+box.innerHTML="";
+services.forEach((s,i)=>{
+let div=document.createElement("div");
+div.className="service";
+let check=document.createElement("input");
+check.type="checkbox";
+check.id="service"+i;
+check.onchange=calculate;
+let label=document.createElement("label");
+label.htmlFor=check.id;
+label.textContent=s.name+" — "+money(s.price);
+div.append(check,label);
+box.append(div);
+});
+calculate();
+}
+
+function selectedServices(){
+return services.filter((s,i)=>document.getElementById("service"+i)?.checked);
+}
+
+function calculate(){
+let subtotal=selectedServices().reduce((a,s)=>a+Number(s.price),0);
+let percent=Math.max(0,Math.min(100,Number(document.getElementById("discountPercent").value)||0));
+let dollar=Math.max(0,Number(document.getElementById("discountDollar").value)||0);
+let discount=Math.min(subtotal,subtotal*percent/100+dollar);
+document.getElementById("subtotal").textContent=money(subtotal);
+document.getElementById("discountTotal").textContent=money(discount);
+document.getElementById("net").textContent=money(subtotal-discount);
+}
+
+function addService(){
+let name=document.getElementById("newService").value.trim();
+let price=Number(document.getElementById("newPrice").value);
+if(!name||document.getElementById("newPrice").value===""||price<0){
+alert("أدخل اسم الخدمة والسعر");
+return;
+}
+services.push({name,price});
+save();
+drawServices();
+document.getElementById("newService").value="";
+document.getElementById("newPrice").value="";
+}
+
+function addCustomer(){
+let name=document.getElementById("name").value.trim();
+let phone=document.getElementById("phone").value.trim();
+let address=document.getElementById("address").value.trim();
+let chosen=selectedServices();
+if(!name||!phone||chosen.length===0){
+alert("أدخل الاسم والهاتف واختر خدمة");
+return;
+}
+let subtotal=chosen.reduce((a,s)=>a+Number(s.price),0);
+let percent=Math.max(0,Math.min(100,Number(document.getElementById("discountPercent").value)||0));
+let dollar=Math.max(0,Number(document.getElementById("discountDollar").value)||0);
+let discount=Math.min(subtotal,subtotal*percent/100+dollar);
+
+customers.push({
+id:Date.now(),name,phone,address,
+services:chosen,subtotal,discount,fee:subtotal-discount,paid:0
+});
+save();
+["name","phone","address"].forEach(id=>document.getElementById(id).value="");
+services.forEach((s,i)=>document.getElementById("service"+i).checked=false);
+document.getElementById("discountPercent").value=0;
+document.getElementById("discountDollar").value=0;
+calculate();
+alert("تم حفظ المشترك");
+}
+
+function showCustomers(){
+let box=document.getElementById("customers");
+box.innerHTML="";
+let q=document.getElementById("search").value.toLowerCase();
+let income=0;
+customers.forEach(c=>{
+income+=c.paid;
+if(!c.name.toLowerCase().includes(q)&&!c.phone.includes(q))return;
+let div=document.createElement("div");
+div.className="customer";
+let title=document.createElement("h3");
+title.textContent=c.name;
+let info=document.createElement("p");
+info.textContent="الهاتف: "+c.phone+" | "+c.address;
+let list=document.createElement("p");
+list.textContent="الخدمات: "+c.services.map(s=>s.name).join("، ");
+let bill=document.createElement("p");
+bill.textContent="الفاتورة: "+money(c.fee)+" | المدفوع: "+money(c.paid)+" | المتبقي: "+money(Math.max(0,c.fee-c.paid));
+let pay=document.createElement("button");
+pay.className="green";
+pay.textContent="تسجيل دفعة";
+pay.onclick=()=>{
+let amount=Number(prompt("مبلغ الدفعة بالدولار"));
+if(amount>0){c.paid+=amount;save();}
+};
+let invoice=document.createElement("button");
+invoice.className="blue";
+invoice.textContent="طباعة الفاتورة";
+invoice.onclick=()=>printInvoice(c);
+let whatsapp=document.createElement("button");
+whatsapp.textContent="واتساب";
+whatsapp.onclick=()=>{
+let msg="زبائننا الكرام،\nتذكير بتسديد اشتراك الانترنت عبر Whish Money على الرقم 78946047\nالمبلغ المستحق: "+money(Math.max(0,c.fee-c.paid));
+window.open("https://wa.me/"+c.phone.replace(/\D/g,"")+"?text="+encodeURIComponent(msg),"_blank");
+};
+div.append(title,info,list,bill,pay,invoice,whatsapp);
+box.append(div);
+});
+document.getElementById("count").textContent=customers.length;
+document.getElementById("income").textContent=money(income);
+}
+
+function printInvoice(c){
+let rows=c.services.map(s=>"<tr><td>"+s.name+"</td><td>"+money(s.price)+"</td></tr>").join("");
+let w=window.open("","_blank");
+if(!w){alert("اسمح بفتح النوافذ المنبثقة");return;}
+w.document.write(`<html dir="rtl"><meta charset="UTF-8"><h1>FAWZINET</h1><h2>فاتورة اشتراك</h2><p>الزبون: ${c.name}</p><p>الهاتف: ${c.phone}</p><table border="1" width="100%">${rows}</table><p>مجموع الخدمات: ${money(c.subtotal)}</p><p>الحسم: ${money(c.discount)}</p><h2>الصافي: ${money(c.fee)}</h2><p>المدفوع: ${money(c.paid)}</p><p>المتبقي: ${money(Math.max(0,c.fee-c.paid))}</p><button onclick="window.print()">طباعة</button></html>`);
+w.document.close();
+}
+
+drawServices();
+showCustomers();
+</script>
+</body>
+</html>
+
+HTML
