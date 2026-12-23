@@ -112,63 +112,64 @@ const reminderDefaults={
 function getReminderTemplates(){try{return {...reminderDefaults,...JSON.parse(localStorage.getItem('fawzinet_reminder_templates')||'{}')};}catch(e){return {...reminderDefaults};}}
 let reminderDayFrom=1,reminderDayTo=31;
 window.applyReminderDayFilter=()=>{const from=Number($('reminderDayFrom').value),to=Number($('reminderDayTo').value);if(!from||!to||from>to){alert('اختار نطاقاً صحيحاً: يوم البداية يجب أن يكون أصغر من أو يساوي يوم النهاية.');return;}reminderDayFrom=from;reminderDayTo=to;render();};
-function renderReminders(container){
- title('التذكيرات والقوالب');const templates=getReminderTemplates();const today=new Date().getDate();
- const dayOptions=selected=>Array.from({length:31},(_,i)=>i+1).map(d=>'<option value="'+d+'" '+(d===selected?'selected':'')+'>'+d+'</option>').join('');
- const rows=cache.customers.filter(c=>c.is_active!==false).map(c=>{const day=Number(c.collection_day);if(!Number.isInteger(day)||day<reminderDayFrom||day>reminderDayTo)return null;const invoices=cache.invoices.filter(v=>v.customer_id===c.id);const due=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);if(due<=0)return null;return {c,due,isToday:day===today};}).filter(Boolean).sort((a,b)=>(b.isToday-a.isToday)||b.due-a.due);
- const editor=[['before','قبل موعد التحصيل'],['today','يوم التحصيل'],['late','تذكير بالمبلغ المتأخر']].map(([key,label])=>'<div style="margin:12px 0"><label>'+label+'</label><textarea id="reminder_'+key+'" rows="3">'+esc(templates[key])+'</textarea></div>').join('');
- const tableRows=rows.map(({c,due,isToday})=>{const key=isToday?'today':(Number(c.collection_day)>today?'before':'late');const label=isToday?'موعد التحصيل اليوم':(key==='before'?'موعد التحصيل قريب':'مبلغ مستحق');return [esc(c.name),esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill">'+label+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\''+c.id+'\',\''+key+'\')">واتساب</button>'];});
- container.innerHTML='<div class="panel"><h3>رسائل التذكير</h3><p class="muted">اختر نطاق أيام التحصيل الشهرية. يظهر كل مشترك فعّال لديه رصيد متبقٍ، بما في ذلك الفواتير المدفوعة جزئياً.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+dayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+dayOptions(reminderDayTo)+'</select></div><button onclick="applyReminderDayFilter()">تطبيق النطاق</button></div><div class="cards">'+card('موعدهم اليوم',rows.filter(x=>x.isToday).length,'green')+card('لديهم مبالغ مستحقة',rows.length,'red')+card('إجمالي المبالغ المستحقة',money(rows.reduce((n,x)=>n+x.due,0)))+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button onclick="startBulkReminders(\'pending\')">واتساب لكل Pending</button><button class="secondary" onclick="startBulkReminders(\'partial\')">واتساب لكل Partial</button></div><div id="bulkReminderStatus" class="notice hidden"></div><div id="bulkReminderNext" style="margin:10px 0"></div>'+table(['المشترك','الهاتف','يوم التحصيل','الحالة','المستحق',''],tableRows)+'</div><div class="panel" style="margin-top:14px"><h3>قوالب رسائل واتساب</h3><p class="muted">المتغيرات المتاحة: {name} اسم المشترك، {amount} المبلغ المستحق، {date} تاريخ اليوم.</p>'+editor+'<button onclick="saveReminderTemplates()">حفظ القوالب</button></div>';
+function reminderDayOptions(selected){return Array.from({length:31},(_,i)=>i+1).map(d=>'<option value="'+d+'" '+(d===selected?'selected':'')+'>'+d+'</option>').join('');}
+function reminderRows(type){
+ const today=new Date().getDate();
+ return cache.customers.filter(c=>c.is_active!==false).map(c=>{
+  const day=Number(c.collection_day);if(!Number.isInteger(day)||day<reminderDayFrom||day>reminderDayTo)return null;
+  const matching=cache.invoices.filter(v=>v.customer_id===c.id).filter(v=>{const total=Number(v.total)||0,paid=Number(v.amount_paid)||0,remaining=Math.max(0,total-paid);return type==='pending'?paid<=0&&remaining>0:paid>0&&remaining>0;});
+  if(!matching.length)return null;
+  const due=matching.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
+  return {c,due,isToday:day===today,key:day===today?'today':(day>today?'before':'late')};
+ }).filter(Boolean).sort((a,b)=>(b.isToday-a.isToday)||b.due-a.due);
 }
-
+function reminderTemplatesEditor(){
+ const t=getReminderTemplates();
+ return '<div class="panel" style="margin-top:14px"><h3>قوالب رسائل واتساب</h3><p class="muted">المتغيرات المتاحة: {name} اسم المشترك، {amount} المبلغ المستحق، {date} تاريخ اليوم.</p>'+[['before','قبل موعد التحصيل'],['today','يوم التحصيل'],['late','تذكير بالمبلغ المتأخر']].map(([k,l])=>'<div style="margin:12px 0"><label>'+l+'</label><textarea id="reminder_'+k+'" rows="3">'+esc(t[k])+'</textarea></div>').join('')+'<button onclick="saveReminderTemplates()">حفظ القوالب</button></div>';
+}
+function renderReminders(container){
+ title('التذكيرات والقوالب');
+ container.innerHTML='<div class="panel"><h3>إنشاء قائمة رسائل</h3><p class="muted">اختار نوع المستحقات ونطاق أيام التحصيل، وبعدها اضغط إنشاء. رح تظهر صفحة فيها المشتركين المطلوبين فقط.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+reminderDayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+reminderDayOptions(reminderDayTo)+'</select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createReminderList(\'pending\')">إنشاء قائمة Pending</button><button class="secondary" onclick="createReminderList(\'partial\')">إنشاء قائمة Partial</button></div></div>'+reminderTemplatesEditor();
+}
+window.createReminderList=type=>{
+ const from=Number($('reminderDayFrom')?.value||reminderDayFrom),to=Number($('reminderDayTo')?.value||reminderDayTo);
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to){alert('اختار نطاق أيام صحيح.');return;}
+ reminderDayFrom=from;reminderDayTo=to;
+ const rows=reminderRows(type),pending=type==='pending';
+ const tableRows=rows.map(({c,due,key})=>['<b>'+esc(c.name)+'</b>',esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill">'+(key==='today'?'موعد التحصيل اليوم':key==='before'?'موعد التحصيل قريب':'مبلغ مستحق')+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\''+c.id+'\',\''+key+'\')">واتساب</button>']);
+ $('content').innerHTML='<div class="panel"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><h3>قائمة '+(pending?'Pending — غير مدفوع':'Partial — مدفوع جزئياً')+'</h3><button class="secondary" onclick="render()">رجوع</button></div><p class="muted">المشتركين الفعّالين ضمن أيام التحصيل من '+from+' إلى '+to+' فقط.</p><div class="cards">'+card('عدد المشتركين',rows.length,'red')+card('إجمالي المتبقي',money(rows.reduce((n,x)=>n+x.due,0)))+'</div><div style="margin:12px 0"><button '+(rows.length?'':'disabled')+' onclick="startBulkReminders(\''+type+'\')">ابدأ إرسال رسائل واتساب بالتتابع</button></div>'+table(['المشترك','الهاتف','يوم التحصيل','حالة التذكير','المبلغ المستحق',''],tableRows)+'</div>';
+};
 window.saveReminderTemplates=()=>{
-  const values={before:$('reminder_before')?.value||'',today:$('reminder_today')?.value||'',late:$('reminder_late')?.value||''};
-  localStorage.setItem('fawzinet_reminder_templates',JSON.stringify(values));
-  alert('تم حفظ القوالب على هذا الجهاز والمتصفح.');
+ const values={before:$('reminder_before')?.value||'',today:$('reminder_today')?.value||'',late:$('reminder_late')?.value||''};
+ localStorage.setItem('fawzinet_reminder_templates',JSON.stringify(values));alert('تم حفظ القوالب على هذا الجهاز والمتصفح.');
 };
 function reminderWhatsappUrl(c,key,due){
-  let phone=String(c.phone||'').replace(/\D/g,'').replace(/^00/,'');
-  if(!phone)return null;
-  if(phone.startsWith('0'))phone=phone.slice(1);
-  const templates=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
-  const msg=String(templates[key]||templates.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
-  return 'https://wa.me/'+phone+'?text='+encodeURIComponent(msg);
+ let phone=String(c.phone||'').replace(/\D/g,'').replace(/^00/,'');if(!phone)return null;if(phone.startsWith('0'))phone=phone.slice(1);
+ const t=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
+ const msg=String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
+ return 'https://wa.me/'+phone+'?text='+encodeURIComponent(msg);
 }
 window.sendCustomerReminder=(id,key)=>{
-  const c=cache.customers.find(x=>x.id===id);if(!c)return;
-  const due=cache.invoices.filter(v=>v.customer_id===id).reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
-  const url=reminderWhatsappUrl(c,key,due);
-  if(!url){alert('رقم هاتف المشترك غير موجود في ملفه.');return;}
-  window.open(url,'_blank');
+ const c=cache.customers.find(x=>x.id===id);if(!c)return;
+ const due=cache.invoices.filter(v=>v.customer_id===id).reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
+ const url=reminderWhatsappUrl(c,key,due);if(!url){alert('رقم هاتف المشترك غير موجود في ملفه.');return;}window.open(url,'_blank');
 };
 window.startBulkReminders=type=>{
-  const today=new Date().getDate(),queue=[],missing=[];
-  cache.customers.filter(c=>c.is_active!==false).forEach(c=>{
-    const invoices=cache.invoices.filter(v=>v.customer_id===c.id);
-    const matching=invoices.filter(v=>{
-      const total=Number(v.total)||0,paid=Number(v.amount_paid)||0,remaining=Math.max(0,total-paid);
-      return type==='pending' ? paid<=0&&remaining>0 : paid>0&&remaining>0;
-    });
-    if(!matching.length)return;
-    const due=matching.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
-    const day=Number(c.collection_day),key=day===today?'today':(day>today?'before':'late');
-    const url=reminderWhatsappUrl(c,key,due);
-    if(!url){missing.push(c.name||'مشترك بلا اسم');return;}
-    queue.push({name:c.name||'مشترك',url});
-  });
-  if(!queue.length){alert('ما في مشتركين '+(type==='pending'?'Pending':'Partial')+' لديهم رقم هاتف صالح لإرسال الرسالة.');return;}
-  window._bulkReminderQueue=queue;window._bulkReminderIndex=0;
-  const status=$('bulkReminderStatus'),next=$('bulkReminderNext');
-  if(status){status.classList.remove('hidden');status.textContent='قائمة '+(type==='pending'?'Pending':'Partial')+': '+queue.length+' مشترك. افتح رسالة كل مشترك، أرسلها من واتساب، ثم ارجع واضغط التالي.'+(missing.length?' تم تخطي '+missing.length+' بلا رقم هاتف.':'');}
-  if(next)next.innerHTML=queue.length>1?'<button onclick="openNextBulkReminder()">فتح رسالة '+esc(queue[1].name)+' (2 من '+queue.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
-  window.open(queue[0].url,'_blank');
+ const queue=[],missing=[];reminderRows(type).forEach(({c,due,key})=>{const url=reminderWhatsappUrl(c,key,due);if(!url){missing.push(c.name||'مشترك بلا اسم');return;}queue.push({name:c.name||'مشترك',url});});
+ if(!queue.length){alert('ما في مشتركين ضمن القائمة لديهم رقم هاتف صالح.');return;}
+ window._bulkReminderQueue=queue;window._bulkReminderIndex=0;
+ let status=$('bulkReminderStatus'),next=$('bulkReminderNext');
+ if(!status){const panel=$('content').querySelector('.panel');const div=document.createElement('div');div.id='bulkReminderStatus';div.className='notice';panel.insertBefore(div,panel.children[2]||null);status=div;const nd=document.createElement('div');nd.id='bulkReminderNext';panel.insertBefore(nd,panel.children[3]||null);next=nd;}
+ status.textContent='تم تجهيز '+queue.length+' رسالة. أرسل كل رسالة من واتساب ثم ارجع واضغط التالي.'+(missing.length?' تم تخطي '+missing.length+' بلا رقم هاتف.':'');
+ if(next)next.innerHTML='<button onclick="openNextBulkReminder()">فتح رسالة '+esc(queue[0].name)+' (1 من '+queue.length+')</button>';
+ window.open(queue[0].url,'_blank');
 };
 window.openNextBulkReminder=()=>{
-  const q=window._bulkReminderQueue||[],i=Number(window._bulkReminderIndex||0)+1;
-  if(i>=q.length){const status=$('bulkReminderStatus'),next=$('bulkReminderNext');if(status)status.textContent='انتهت القائمة. تمت مراجعة وفتح '+q.length+' رسالة واتساب.';if(next)next.innerHTML='';window._bulkReminderQueue=[];window._bulkReminderIndex=0;return;}
-  window._bulkReminderIndex=i;window.open(q[i].url,'_blank');
-  const next=$('bulkReminderNext');if(next)next.innerHTML=i+1<q.length?'<button onclick="openNextBulkReminder()">فتح رسالة '+esc(q[i+1].name)+' ('+(i+2)+' من '+q.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
-  const status=$('bulkReminderStatus');if(status)status.textContent='تم فتح رسالة '+q[i].name+'. أرسلها من واتساب ثم اضغط التالي.';
+ const q=window._bulkReminderQueue||[],i=Number(window._bulkReminderIndex||0)+1;
+ if(i>=q.length){const status=$('bulkReminderStatus'),next=$('bulkReminderNext');if(status)status.textContent='انتهت القائمة. تمت مراجعة وفتح '+q.length+' رسالة واتساب.';if(next)next.innerHTML='';window._bulkReminderQueue=[];window._bulkReminderIndex=0;return;}
+ window._bulkReminderIndex=i;window.open(q[i].url,'_blank');
+ const next=$('bulkReminderNext');if(next)next.innerHTML=i+1<q.length?'<button onclick="openNextBulkReminder()">التالي: '+esc(q[i+1].name)+' ('+(i+2)+' من '+q.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
+ const status=$('bulkReminderStatus');if(status)status.textContent='تم فتح رسالة '+q[i].name+'. أرسلها من واتساب ثم اضغط التالي.';
 };
 
 
