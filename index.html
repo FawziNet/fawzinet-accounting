@@ -138,7 +138,7 @@ window.sendCustomerReminder=(id,key)=>{
   const due=cache.invoices.filter(v=>v.customer_id===id).reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
   const templates=getReminderTemplates();const date=new Date().toLocaleDateString('en-GB');
   const msg=String(templates[key]||templates.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
-  let phone=String(c.phone||'').replace(/\\D/g,'').replace(/^00/,'');
+  let phone=String(c.phone||'').replace(/\D/g,'').replace(/^00/,'');
   if(!phone){alert('رقم هاتف المشترك غير موجود في ملفه.');return;}
   if(phone.startsWith('0'))phone=phone.slice(1);
   if(phone.startsWith('+'))phone=phone.slice(1);
