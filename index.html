@@ -109,25 +109,17 @@ const reminderDefaults={
   late:'مرحباً {name}، نود تذكيركم بوجود مبلغ مستحق قدره {amount} على اشتراككم. يرجى تسديده عند أول فرصة لتفادي انقطاع الخدمة. شكراً لتعاونكم.'
 };
 function getReminderTemplates(){try{return {...reminderDefaults,...JSON.parse(localStorage.getItem('fawzinet_reminder_templates')||'{}')};}catch(e){return {...reminderDefaults};}}
+let reminderDayFrom=1,reminderDayTo=31;
+window.applyReminderDayFilter=()=>{const from=Number($('reminderDayFrom').value),to=Number($('reminderDayTo').value);if(!from||!to||from>to){alert('اختار نطاقاً صحيحاً: يوم البداية يجب أن يكون أصغر من أو يساوي يوم النهاية.');return;}reminderDayFrom=from;reminderDayTo=to;render();};
 function renderReminders(container){
-  title('التذكيرات والقوالب');
-  const templates=getReminderTemplates();
-  const today=new Date().getDate();
-  const rows=cache.customers.filter(c=>c.is_active!==false).map(c=>{
-    const invoices=cache.invoices.filter(v=>v.customer_id===c.id);
-    const due=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
-    if(due<=0)return null;
-    const isToday=Number(c.collection_day)===today;
-    return {c,due,isToday};
-  }).filter(Boolean).sort((a,b)=>(b.isToday-a.isToday)||b.due-a.due);
-  const templateOptions=[['before','قبل موعد التحصيل'],['today','يوم التحصيل'],['late','تذكير بالمبلغ المتأخر']];
-  const editor=templateOptions.map(([key,label])=>'<div style="margin:12px 0"><label>'+label+'</label><textarea id="reminder_'+key+'" rows="3">'+esc(templates[key])+'</textarea></div>').join('');
-  const tableRows=rows.map(({c,due,isToday})=>{
-    const key=isToday?'today':'late';
-    return [esc(c.name),esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill '+(isToday?'good':'bad')+'">'+(isToday?'موعد التحصيل اليوم':'مبلغ مستحق')+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\\''+c.id+'\\',\\''+key+'\\')">واتساب</button>'];
-  });
-  container.innerHTML='<div class="panel"><h3>رسائل التذكير</h3><p class="muted">يعرض المشتركين الفعّالين الذين لديهم رصيد مستحق. يتم تجهيز الرسالة في واتساب، وأنت تضغط إرسال بنفسك.</p><div class="cards">'+card('موعدهم اليوم',rows.filter(x=>x.isToday).length,'green')+card('لديهم مبالغ مستحقة',rows.length,'red')+card('إجمالي المبالغ المستحقة',money(rows.reduce((n,x)=>n+x.due,0)))+'</div>'+table(['المشترك','الهاتف','يوم التحصيل','الحالة','المستحق',''],tableRows)+'</div><div class="panel" style="margin-top:14px"><h3>قوالب رسائل واتساب</h3><p class="muted">يمكنك تعديل النصوص. المتغيرات المتاحة: {name} اسم المشترك، {amount} المبلغ المستحق، {date} تاريخ اليوم.</p>'+editor+'<button onclick="saveReminderTemplates()">حفظ القوالب</button></div>';
+ title('التذكيرات والقوالب');const templates=getReminderTemplates();const today=new Date().getDate();
+ const dayOptions=selected=>Array.from({length:31},(_,i)=>i+1).map(d=>'<option value="'+d+'" '+(d===selected?'selected':'')+'>'+d+'</option>').join('');
+ const rows=cache.customers.filter(c=>c.is_active!==false).map(c=>{const day=Number(c.collection_day);if(!Number.isInteger(day)||day<reminderDayFrom||day>reminderDayTo)return null;const invoices=cache.invoices.filter(v=>v.customer_id===c.id);const due=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);if(due<=0)return null;return {c,due,isToday:day===today};}).filter(Boolean).sort((a,b)=>(b.isToday-a.isToday)||b.due-a.due);
+ const editor=[['before','قبل موعد التحصيل'],['today','يوم التحصيل'],['late','تذكير بالمبلغ المتأخر']].map(([key,label])=>'<div style="margin:12px 0"><label>'+label+'</label><textarea id="reminder_'+key+'" rows="3">'+esc(templates[key])+'</textarea></div>').join('');
+ const tableRows=rows.map(({c,due,isToday})=>{const key=isToday?'today':(Number(c.collection_day)>today?'before':'late');const label=isToday?'موعد التحصيل اليوم':(key==='before'?'موعد التحصيل قريب':'مبلغ مستحق');return [esc(c.name),esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill">'+label+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\''+c.id+'\',\''+key+'\')">واتساب</button>'];});
+ container.innerHTML='<div class="panel"><h3>رسائل التذكير</h3><p class="muted">اختر نطاق أيام التحصيل الشهرية. يظهر كل مشترك فعّال لديه رصيد متبقٍ، بما في ذلك الفواتير المدفوعة جزئياً.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+dayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+dayOptions(reminderDayTo)+'</select></div><button onclick="applyReminderDayFilter()">تطبيق النطاق</button></div><div class="cards">'+card('موعدهم اليوم',rows.filter(x=>x.isToday).length,'green')+card('لديهم مبالغ مستحقة',rows.length,'red')+card('إجمالي المبالغ المستحقة',money(rows.reduce((n,x)=>n+x.due,0)))+'</div>'+table(['المشترك','الهاتف','يوم التحصيل','الحالة','المستحق',''],tableRows)+'</div><div class="panel" style="margin-top:14px"><h3>قوالب رسائل واتساب</h3><p class="muted">المتغيرات المتاحة: {name} اسم المشترك، {amount} المبلغ المستحق، {date} تاريخ اليوم.</p>'+editor+'<button onclick="saveReminderTemplates()">حفظ القوالب</button></div>';
 }
+
 window.saveReminderTemplates=()=>{
   const values={before:$('reminder_before')?.value||'',today:$('reminder_today')?.value||'',late:$('reminder_late')?.value||''};
   localStorage.setItem('fawzinet_reminder_templates',JSON.stringify(values));
