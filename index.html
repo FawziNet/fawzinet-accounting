@@ -82,7 +82,7 @@ async function openBulkInvoiceModal(){
     if(!invoiceDate)throw new Error('حدد تاريخ الفواتير أولاً.');
     if(!selected.length)throw new Error('حدد مشتركاً واحداً على الأقل.');
     const monthStart=invoiceDate.slice(0,7)+'-01';
-    const monthEnd=new Date(Number(invoiceDate.slice(0,4)),Number(invoiceDate.slice(5,7)),0).toISOString().slice(0,10);
+    const monthEnd=new Date(Date.UTC(Number(invoiceDate.slice(0,4)),Number(invoiceDate.slice(5,7)),0)).toISOString().slice(0,10);
     const {data:services,error:servicesError}=await db.from('customer_services').select('customer_id,price').in('customer_id',selected);
     if(servicesError)throw new Error('تعذّر جلب أسعار الخدمات: '+servicesError.message);
     const totals=new Map();(services||[]).forEach(x=>totals.set(x.customer_id,(totals.get(x.customer_id)||0)+(Number(x.price)||0)));
