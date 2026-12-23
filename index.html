@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FAWZINET ACCOUNTING</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#0c1220;--panel:#151f31;--panel2:#1b2940;--red:#b51f3b;--red2:#e13b55;--text:#f4f6fb;--muted:#9aa8bd;--line:#2b3950;--green:#24b47e;--yellow:#e5ae45}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Tahoma,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--red);color:#fff;font-weight:700}button.secondary{background:#2a3952}button.danger{background:#8d2438}button:disabled{opacity:.5;cursor:not-allowed}.hidden{display:none!important}
@@ -39,7 +40,7 @@ function within(d){if(!d)return true;const x=String(d).slice(0,10);return(!range
 function sum(a,k){return a.reduce((s,x)=>s+(Number(x[k])||0),0);}
 function title(t){$('pageTitle').textContent=t;}
 function render(){if(!db)return;const c=$('content');if(page==='dashboard'){title('لوحة التحكم');const inv=cache.invoices.filter(x=>within(x.invoice_date)),pay=cache.payments.filter(x=>within(x.payment_date)),exp=cache.expenses.filter(x=>within(x.expense_date));const total=sum(inv,'total'),collected=sum(pay,'amount'),due=cache.invoices.reduce((s,x)=>s+Math.max(0,(Number(x.total)||0)-(Number(x.amount_paid)||0)),0);c.innerHTML='<div class="cards">'+card('إجمالي الفواتير',money(total),'red')+card('إجمالي التحصيل',money(collected),'green')+card('المبالغ المستحقة',money(due),'red')+card('عدد المشتركين',cache.customers.filter(x=>x.is_active!==false).length)+card('عدد الفواتير',inv.length)+card('عدد إيصالات التحصيل',pay.length)+card('المصاريف ضمن الفترة',money(sum(exp,'amount')))+card('الخدمات الفعّالة',cache.services.filter(x=>x.is_active).length)+'</div><div class="panel"><h3>آخر الفواتير</h3>'+table(['رقم الفاتورة','التاريخ','المشترك','الإجمالي','المدفوع','الحالة'],cache.invoices.slice(0,8).map(x=>[esc(x.invoice_number),esc(x.invoice_date),esc(customerName(x.customer_id)),money(x.total),money(x.amount_paid),status(x.status)]))+'</div>';return;}
-if(page==='customers'){title('المشتركين');c.innerHTML=toolbar('إضافة مشترك','customer')+'<div class="panel">'+table(['الاسم','الهاتف','العنوان','الحالة',''],cache.customers.filter(x=>x.is_active!==false).map(x=>['<a href="#" onclick="customerDetails(\''+x.id+'\');return false;" style="color:#fff;font-weight:bold">'+esc(x.name)+'</a>',esc(x.phone),esc(x.address),x.is_active?'<span class="pill good">فعال</span>':'<span class="pill bad">موقوف</span>',actionButtons('customer',x.id)]))+'</div>';return;}
+if(page==='customers'){title('المشتركين');c.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button onclick="openForm(\'customer\')">إضافة مشترك</button><button class="secondary" onclick="exportCustomersExcel()">Export Excel — تصدير المشتركين</button><button class="secondary" onclick="document.getElementById(\'customersExcelFile\').click()">Import Excel — استيراد المشتركين</button><input id="customersExcelFile" type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importCustomersExcel(this)"></div><div class="notice">صدّر الملف، أضف المشتركين كسطور جديدة في نفس ورقة Excel، ثم استورده من هنا. لا تغيّر أسماء الأعمدة.</div><div class="panel">'+table(['الاسم','الهاتف','العنوان','الحالة',''],cache.customers.filter(x=>x.is_active!==false).map(x=>['<a href="#" onclick="customerDetails(\''+x.id+'\');return false;" style="color:#fff;font-weight:bold">'+esc(x.name)+'</a>',esc(x.phone),esc(x.address),x.is_active?'<span class="pill good">فعال</span>':'<span class="pill bad">موقوف</span>',actionButtons('customer',x.id)]))+'</div>';return;}
 if(page==='pending'||page==='partial'){const isPartial=page==='partial';title(isPartial?'المشتركون — Partial':'المشتركون — Pending');const grouped=new Map();cache.invoices.filter(v=>within(v.invoice_date)).forEach(v=>{const total=Number(v.total)||0,paid=Number(v.amount_paid)||0,remaining=Math.max(0,total-paid);const kind=paid<=0&&remaining>0?'pending':paid>0&&remaining>0?'partial':null;if(kind!==(isPartial?'partial':'pending'))return;const customer=cache.customers.find(c=>c.id===v.customer_id);if(!customer)return;const row=grouped.get(customer.id)||{customer,invoices:[],total:0,paid:0,remaining:0};row.invoices.push(v);row.total+=total;row.paid+=paid;row.remaining+=remaining;grouped.set(customer.id,row);});const rows=[...grouped.values()].sort((a,b)=>b.remaining-a.remaining).map(g=>['<a href="#" onclick="customerDetails(\''+g.customer.id+'\');return false;" style="color:#fff;font-weight:bold">'+esc(g.customer.name)+'</a>',esc(g.customer.phone||'—'),g.invoices.length,money(g.total),money(g.paid),'<strong style="color:#ff9caf">'+money(g.remaining)+'</strong>','<button class="secondary" onclick="customerDetails(\''+g.customer.id+'\')">الملف</button>']);const totalRemaining=[...grouped.values()].reduce((n,g)=>n+g.remaining,0);c.innerHTML='<div class="cards">'+card('عدد المشتركين',grouped.size,isPartial?'':'red')+card('إجمالي المتبقي',money(totalRemaining),'red')+card('عدد الفواتير',rows.reduce((n,g)=>n+Number(g[2]),0))+'</div><div class="panel"><h3>'+(isPartial?'المشتركون الذين دفعوا جزءاً من الفاتورة':'المشتركون الذين لم يدفعوا أي مبلغ')+'</h3>'+table(['اسم المشترك','الهاتف','عدد الفواتير','الإجمالي','المدفوع','المتبقي عليهم',''],rows)+'</div>';return;}
 if(page==='archive'){title('أرشيف المشتركين');const archived=cache.customers.filter(x=>x.is_active===false);c.innerHTML='<div class="panel">'+table(['الاسم','الهاتف','العنوان','يوم التحصيل','الحالة',''],archived.map(x=>[esc(x.name),esc(x.phone),esc(x.address),esc(x.collection_day||'—'),(String(x.notes||'').split('\n').filter(v=>v.includes('[إنهاء الخدمة]')||v.includes('[إيقاف الخدمة]')).pop()||'').includes('[إنهاء الخدمة]')?'<span class="pill bad">منتهية</span>':'<span class="pill bad">موقوف</span>','<div class="actions"><button class="secondary" onclick="customerDetails(\''+x.id+'\')">الملف</button><button onclick="reactivateCustomer(\''+x.id+'\')">إعادة تفعيل</button></div>']))+'</div>';return;}
 if(page==='reminders'){renderReminders(c);return;}
@@ -135,6 +136,54 @@ window.sendCustomerReminder=(id,key)=>{
   if(phone.startsWith('0'))phone=phone.slice(1);
   if(phone.startsWith('+'))phone=phone.slice(1);
   window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank');
+};
+
+
+const customerExcelHeaders=['الاسم','الهاتف','العنوان','يوم التحصيل','الخدمة الأساسية','سعر الخدمة الأساسية','Fiber','سعر Fiber','IPTV','سعر IPTV','Cablevision Plus','سعر Cablevision Plus','ملاحظات'];
+window.exportCustomersExcel=async()=>{
+ if(!window.XLSX){alert('مكتبة Excel لم تتحمّل. حدّث الصفحة وحاول مجدداً.');return;}
+ const active=cache.customers.filter(c=>c.is_active!==false);
+ const {data:links,error}=await db.from('customer_services').select('*');
+ if(error){alert('تعذّر تحميل خدمات المشتركين: '+error.message);return;}
+ const rows=active.map(c=>{
+  const sv=(links||[]).filter(x=>x.customer_id===c.id);
+  const extras={fiber:sv.find(x=>(x.service_name||'').toLowerCase()==='fiber'),iptv:sv.find(x=>(x.service_name||'').toLowerCase()==='iptv'),cable:sv.find(x=>(x.service_name||'').toLowerCase()==='cablevision plus')};
+  const main=sv.find(x=>!['fiber','iptv','cablevision plus'].includes((x.service_name||'').toLowerCase()));
+  return {'الاسم':c.name||'','الهاتف':c.phone||'','العنوان':c.address||'','يوم التحصيل':c.collection_day||'','الخدمة الأساسية':main?.service_name||'','سعر الخدمة الأساسية':main?.price??'','Fiber':extras.fiber?'نعم':'لا','سعر Fiber':extras.fiber?.price??'','IPTV':extras.iptv?'نعم':'لا','سعر IPTV':extras.iptv?.price??'','Cablevision Plus':extras.cable?'نعم':'لا','سعر Cablevision Plus':extras.cable?.price??'','ملاحظات':c.notes||''};
+ });
+ const ws=XLSX.utils.json_to_sheet(rows,{header:customerExcelHeaders});ws['!cols']=customerExcelHeaders.map(h=>({wch:Math.max(16,h.length+3)}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'المشتركين');XLSX.writeFile(wb,'FAWZINET_Customers.xlsx');
+};
+window.importCustomersExcel=async(input)=>{
+ const file=input.files?.[0];if(!file)return;
+ try{
+  if(!window.XLSX)throw new Error('مكتبة Excel لم تتحمّل. حدّث الصفحة وحاول مجدداً.');
+  const data=await file.arrayBuffer();const wb=XLSX.read(data,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+  if(!ws)throw new Error('الملف لا يحتوي على ورقة بيانات.');
+  const records=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});
+  if(!records.length)throw new Error('لا توجد سطور مشتركين في الملف.');
+  const normalize=v=>String(v??'').trim();
+  const existingPhones=new Set(cache.customers.map(c=>normalize(c.phone).replace(/\D/g,'')).filter(Boolean));
+  let created=0,skipped=0,failed=0;const errors=[];
+  for(let i=0;i<records.length;i++){
+   const row=records[i],name=normalize(row['الاسم']),phone=normalize(row['الهاتف']),day=Number(row['يوم التحصيل']);
+   if(!name||!phone||!Number.isInteger(day)||day<1||day>31){failed++;errors.push('السطر '+(i+2)+': الاسم والهاتف ويوم التحصيل (1–31) مطلوبة.');continue;}
+   const phoneKey=phone.replace(/\D/g,'');if(phoneKey&&existingPhones.has(phoneKey)){skipped++;continue;}
+   const payload={name,phone,address:normalize(row['العنوان']),collection_day:day,notes:normalize(row['ملاحظات']),is_active:true};
+   const {data:customer,error}=await db.from('customers').insert(payload).select().single();
+   if(error||!customer?.id){failed++;errors.push('السطر '+(i+2)+': '+(error?.message||'لم يتم تأكيد إنشاء المشترك.'));continue;}
+   created++;if(phoneKey)existingPhones.add(phoneKey);
+   const serviceRows=[],mainName=normalize(row['الخدمة الأساسية']);
+   if(mainName){const svc=cache.services.find(x=>x.name.toLowerCase()===mainName.toLowerCase());if(!svc)errors.push('السطر '+(i+2)+': أُضيف المشترك لكن الخدمة الأساسية غير موجودة في قائمة الخدمات: '+mainName);else serviceRows.push({customer_id:customer.id,service_id:svc.id,service_name:svc.name,price:Number(row['سعر الخدمة الأساسية'])||Number(svc.price)||0});}
+   for(const [label,priceCol] of [['Fiber','سعر Fiber'],['IPTV','سعر IPTV'],['Cablevision Plus','سعر Cablevision Plus']]){
+    const val=normalize(row[label]).toLowerCase();if(['نعم','yes','1','true','✓'].includes(val)){const svc=cache.services.find(x=>x.name.toLowerCase()===label.toLowerCase());serviceRows.push({customer_id:customer.id,service_id:svc?.id||null,service_name:label,price:Number(row[priceCol])||0});}
+   }
+   if(serviceRows.length){const {error:se}=await db.from('customer_services').insert(serviceRows);if(se){failed++;errors.push('السطر '+(i+2)+': أُضيف المشترك لكن تعذّر حفظ خدماته: '+se.message);}}
+  }
+  await loadAll();render();
+  alert('انتهى الاستيراد.\nتمت إضافة: '+created+'\nتم تخطي المكرر: '+skipped+'\nأخطاء: '+failed+'\n'+errors.slice(0,8).join('\n'));
+ }catch(e){alert('تعذّر استيراد ملف Excel: '+(e.message||e));}
+ finally{input.value='';}
 };
 
 function receiptInfo(p){const inv=cache.invoices.find(v=>v.id===p.invoice_id);const customer=inv?cache.customers.find(v=>v.id===inv.customer_id):null;return {inv,customer,remaining:inv?Math.max(0,Number(inv.total||0)-Number(inv.amount_paid||0)):0};}
