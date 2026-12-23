@@ -160,14 +160,14 @@ window.startBulkReminders=type=>{
   window._bulkReminderQueue=queue;window._bulkReminderIndex=0;
   const status=$('bulkReminderStatus'),next=$('bulkReminderNext');
   if(status){status.classList.remove('hidden');status.textContent='قائمة '+(type==='pending'?'Pending':'Partial')+': '+queue.length+' مشترك. افتح رسالة كل مشترك، أرسلها من واتساب، ثم ارجع واضغط التالي.'+(missing.length?' تم تخطي '+missing.length+' بلا رقم هاتف.':'');}
-  if(next)next.innerHTML='<button onclick="openNextBulkReminder()">فتح رسالة المشترك التالي (1 من '+queue.length+')</button>';
+  if(next)next.innerHTML=queue.length>1?'<button onclick="openNextBulkReminder()">فتح رسالة '+esc(queue[1].name)+' (2 من '+queue.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
   window.open(queue[0].url,'_blank');
 };
 window.openNextBulkReminder=()=>{
   const q=window._bulkReminderQueue||[],i=Number(window._bulkReminderIndex||0)+1;
   if(i>=q.length){const status=$('bulkReminderStatus'),next=$('bulkReminderNext');if(status)status.textContent='انتهت القائمة. تمت مراجعة وفتح '+q.length+' رسالة واتساب.';if(next)next.innerHTML='';window._bulkReminderQueue=[];window._bulkReminderIndex=0;return;}
   window._bulkReminderIndex=i;window.open(q[i].url,'_blank');
-  const next=$('bulkReminderNext');if(next)next.innerHTML='<button onclick="openNextBulkReminder()">فتح رسالة '+esc(q[i+1]?.name||'المشترك التالي')+' ('+(i+1)+' من '+q.length+')</button>';
+  const next=$('bulkReminderNext');if(next)next.innerHTML=i+1<q.length?'<button onclick="openNextBulkReminder()">فتح رسالة '+esc(q[i+1].name)+' ('+(i+2)+' من '+q.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
   const status=$('bulkReminderStatus');if(status)status.textContent='تم فتح رسالة '+q[i].name+'. أرسلها من واتساب ثم اضغط التالي.';
 };
 
