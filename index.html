@@ -208,9 +208,9 @@ window.exportCustomersExcel=async()=>{
 
 window.showDuplicateReport=()=>{
  const groups=new Map();
- const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('ar');
+ const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ar');
  for(const c of cache.customers){
-  const name=norm(c.name),phone=String(c.phone||'').replace(/\\D/g,'');
+  const name=norm(c.name),phone=String(c.phone||'').replace(/\D/g,'');
   if(!name||!phone)continue;
   const key=name+'|'+phone,list=groups.get(key)||[];list.push(c);groups.set(key,list);
  }
@@ -221,8 +221,8 @@ window.showDuplicateReport=()=>{
  $('modal').classList.remove('hidden');
 };
 window.deleteSafeDuplicates=async()=>{
- const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('ar');
- const phone=v=>String(v||'').replace(/\\D/g,'');
+ const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ar');
+ const phone=v=>String(v||'').replace(/\D/g,'');
  const groups=new Map();
  for(const c of cache.customers){const n=norm(c.name),p=phone(c.phone);if(!n||!p)continue;const k=n+'|'+p,arr=groups.get(k)||[];arr.push(c);groups.set(k,arr);}
  const duplicates=[...groups.values()].filter(g=>g.length>1);
