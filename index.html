@@ -208,16 +208,13 @@ window.exportCustomersExcel=async()=>{
 
 window.showDuplicateReport=()=>{
  const groups=new Map();
- const norm=v=>String(v||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ar');
- for(const c of cache.customers){
-  const name=norm(c.name),phone=String(c.phone||'').replace(/\D/g,'');
-  if(!name||!phone)continue;
-  const key=name+'|'+phone,list=groups.get(key)||[];list.push(c);groups.set(key,list);
- }
+ const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('ar');
+ const phone=v=>String(v||'').replace(/\\D/g,'');
+ for(const c of cache.customers){const n=norm(c.name),p=phone(c.phone);if(!n||!p)continue;const k=n+'|'+p,arr=groups.get(k)||[];arr.push(c);groups.set(k,arr);}
  const dup=[...groups.values()].filter(g=>g.length>1).sort((a,b)=>b.length-a.length);
  $('modalTitle').textContent='تقرير المشتركين المتطابقين';
  $('modalSave').style.display='none';
- $('modalBody').innerHTML=dup.length ? '<div class="notice">تم اعتماد تطابق الاسم ورقم الجوال معاً. الحذف الآمن سيحذف النسخ الزائدة فقط إذا لم تكن مرتبطة بفواتير أو دفعات أو إيصالات. أي سجل مرتبط مالياً سيُترك كما هو.</div><div class="tablewrap"><table><thead><tr><th>اسم المشترك</th><th>عدد النسخ</th><th>رقم الجوال</th><th>أيام التحصيل</th></tr></thead><tbody>'+dup.map(g=>'<tr><td>'+esc(g[0].name)+'</td><td>'+g.length+'</td><td>'+esc(g[0].phone||'')+'</td><td>'+esc([...new Set(g.map(x=>x.collection_day||'—'))].join('، '))+'</td></tr>').join('')+'</tbody></table></div><button class="secondary" style="margin-top:12px" onclick="reviewDuplicateDetails()">مراجعة تفاصيل التكرار — بدون حذف</button>' : '<div class="notice">لم يتم العثور على سجلات متطابقة بالاسم ورقم الجوال معاً. لم يتم حذف أي بيانات.</div>';
+ $('modalBody').innerHTML=dup.length?'<div class="notice">التطابق هنا بالاسم ورقم الجوال معاً. راجع التفاصيل أولاً. زر الحذف سيحذف النسخ الزائدة التي لا ترتبط بفواتير أو إيصالات فقط، وسيُبقي السجل الأقدم وأي سجل مرتبط مالياً.</div><div class="tablewrap"><table><thead><tr><th>اسم المشترك</th><th>عدد النسخ</th><th>رقم الجوال</th><th>أيام التحصيل</th></tr></thead><tbody>'+dup.map(g=>'<tr><td>'+esc(g[0].name)+'</td><td>'+g.length+'</td><td>'+esc(g[0].phone||'')+'</td><td>'+esc([...new Set(g.map(x=>x.collection_day||'—'))].join('، '))+'</td></tr>').join('')+'</tbody></table></div><button class="secondary" style="margin-top:12px" onclick="reviewDuplicateDetails()">مراجعة التفاصيل والحذف الآمن</button>':'<div class="notice">لم يتم العثور على تكرارات مؤكدة بالاسم ورقم الجوال. لم يتم حذف أي بيانات.</div>';
  $('modal').classList.remove('hidden');
 };
 window.reviewDuplicateDetails=async()=>{
@@ -235,19 +232,42 @@ window.reviewDuplicateDetails=async()=>{
  ]);
  const failed=[invRes,receiptRes,serviceRes].find(x=>x.error);
  if(failed){alert('تعذّرت قراءة كل تفاصيل التكرار. لم يتم حذف أو تعديل أي بيانات. '+failed.error.message);return;}
+ const invoiceRows=invRes.data||[],receiptRows=receiptRes.data||[],serviceRows=serviceRes.data||[];
+ const candidates=[];
  const rows=[];
  for(const g of duplicates){
-  for(const c of g){
-   const invoices=(invRes.data||[]).filter(x=>x.customer_id===c.id).length;
-   const receipts=(receiptRes.data||[]).filter(x=>x.customer_id===c.id).length;
-   const services=(serviceRes.data||[]).filter(x=>x.customer_id===c.id);
-   rows.push('<tr><td>'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(c.address||'—')+'</td><td>'+esc(c.collection_day||'—')+'</td><td>'+services.map(x=>esc(x.service_name||'')+' ('+money(x.price)+')').join('<br>')+'</td><td>'+invoices+'</td><td>'+receipts+'</td><td>'+esc(String(c.created_at||'').slice(0,10)||'—')+'</td></tr>');
+  const sorted=g.slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+  const keeper=sorted[0];
+  for(const c of sorted){
+   const invoices=invoiceRows.filter(x=>x.customer_id===c.id).length;
+   const receipts=receiptRows.filter(x=>x.customer_id===c.id).length;
+   const services=serviceRows.filter(x=>x.customer_id===c.id);
+   const isKeeper=c.id===keeper.id;
+   const safe=!isKeeper&&invoices===0&&receipts===0;
+   if(safe)candidates.push(c.id);
+   rows.push('<tr><td>'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(c.address||'—')+'</td><td>'+esc(c.collection_day||'—')+'</td><td>'+services.map(x=>esc(x.service_name||'')+' ('+money(x.price)+')').join('<br>')+'</td><td>'+invoices+'</td><td>'+receipts+'</td><td>'+esc(String(c.created_at||'').slice(0,10)||'—')+'</td><td>'+(isKeeper?'الاحتفاظ بالسجل الأساسي':safe?'مرشح للحذف':'محمي — مرتبط مالياً')+'</td></tr>');
   }
  }
- $('modalTitle').textContent='تفاصيل السجلات المتشابهة — مراجعة فقط';
+ window._fawziDuplicateDeleteIds=candidates;
+ $('modalTitle').textContent='تفاصيل التكرار — مراجعة وحذف آمن';
  $('modalSave').style.display='none';
- $('modalBody').innerHTML='<div class="notice">هذه مراجعة فقط. لم يتم حذف أو تعديل أي بيانات. راجع العنوان والخدمات وتاريخ الإضافة والفواتير والإيصالات قبل اتخاذ أي قرار.</div><div class="tablewrap"><table><thead><tr><th>المشترك</th><th>الجوال</th><th>العنوان</th><th>يوم التحصيل</th><th>الخدمات</th><th>الفواتير</th><th>الإيصالات</th><th>تاريخ الإضافة</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+ $('modalBody').innerHTML='<div class="notice">راجع كل صف قبل الحذف. سيبقى أقدم سجل في كل مجموعة، وأي نسخة لها فاتورة أو إيصال محمية. لا تُحذف الدفعات أو الفواتير أو الإيصالات. النسخ المرشحة للحذف: <b>'+candidates.length+'</b>.</div><div class="tablewrap"><table><thead><tr><th>المشترك</th><th>الجوال</th><th>العنوان</th><th>يوم التحصيل</th><th>الخدمات</th><th>الفواتير</th><th>الإيصالات</th><th>تاريخ الإضافة</th><th>القرار</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><button class="danger" style="margin-top:12px" '+(candidates.length?'':'disabled')+' onclick="deleteReviewedDuplicates()">حذف النسخ الآمنة المحددة</button><div class="notice" style="margin-top:8px">إذا كان الحذف ممنوعاً بسبب ارتباط آخر في قاعدة البيانات، سيتوقف البرنامج ويعرض رسالة الخطأ.</div>';
  $('modal').classList.remove('hidden');
+};
+window.deleteReviewedDuplicates=async()=>{
+ const ids=Array.isArray(window._fawziDuplicateDeleteIds)?window._fawziDuplicateDeleteIds:[];
+ if(!ids.length){alert('لا توجد نسخ آمنة للحذف.');return;}
+ if(!confirm('تأكيد نهائي: حذف '+ids.length+' مشتركاً زائداً فقط؟ تم فحص الفواتير والإيصالات، وسيبقى السجل الأقدم وكل سجل مرتبط مالياً.'))return;
+ let deleted=0,failed=0;const errors=[];
+ for(const id of ids){
+  const {error}=await db.from('customers').delete().eq('id',id);
+  if(error){failed++;errors.push(error.message);continue;}
+  deleted++;
+ }
+ window._fawziDuplicateDeleteIds=[];
+ await loadAll();render();
+ $('modal').classList.add('hidden');
+ alert('انتهت العملية. تم حذف: '+deleted+' | تعذّر حذف: '+failed+(errors.length?'\\n'+[...new Set(errors)].slice(0,3).join('\\n'):''));
 };
 window.importCustomersExcel=async(input)=>{
  const file=input.files?.[0];if(!file)return;
