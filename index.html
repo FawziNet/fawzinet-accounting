@@ -217,8 +217,12 @@ window.importCustomersExcel=async(input)=>{
   const existingPhones=new Set(cache.customers.map(c=>normalize(c.phone).replace(/\D/g,'')).filter(Boolean));
   let created=0,skipped=0,failed=0;const errors=[];
   for(let i=0;i<records.length;i++){
-   const row=records[i],name=normalize(row['الاسم']),phone=normalize(row['الهاتف']),day=Number(row['يوم التحصيل']);
-   if(!name||!phone||!Number.isInteger(day)||day<1||day>31){failed++;errors.push('السطر '+(i+2)+': الاسم والهاتف ويوم التحصيل (1–31) مطلوبة.');continue;}
+   const row=records[i];
+   const pick=(...keys)=>{for(const key of keys){const value=normalize(row[key]);if(value)return value;}return '';};
+   const name=pick('الاسم','المشترك','اسم المشترك','اسم الزبون');
+   const phone=pick('الجوال','الهاتف','رقم الهاتف','رقم الجوال','الموبايل');
+   const day=Number(pick('يوم التحصيل','يوم الجباية','يوم الدفع'));
+   if(!name||!Number.isInteger(day)||day<1||day>31){failed++;errors.push('السطر '+(i+2)+': اسم المشترك ويوم التحصيل (1–31) مطلوبان. البريد الإلكتروني ورقم الهاتف غير إلزاميين.');continue;}
    const phoneKey=phone.replace(/\D/g,'');if(phoneKey&&existingPhones.has(phoneKey)){skipped++;continue;}
    const payload={name,phone,address:normalize(row['العنوان']),collection_day:day,notes:normalize(row['ملاحظات']),is_active:true};
    const {data:customer,error}=await db.from('customers').insert(payload).select().single();
