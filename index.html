@@ -186,7 +186,7 @@ window.openNextBulkReminder=()=>{
 };
 
 
-const customerExcelHeaders=['الاسم','الهاتف','العنوان','يوم التحصيل','الخدمة الأساسية','سعر الخدمة الأساسية','Fiber','سعر Fiber','IPTV','سعر IPTV','Cablevision Plus','سعر Cablevision Plus','ملاحظات'];
+const customerExcelHeaders=['الاسم','الهاتف','العنوان','يوم التحصيل','الجابي','الخدمة الأساسية','سعر الخدمة الأساسية','Fiber','سعر Fiber','IPTV','سعر IPTV','Cablevision Plus','سعر Cablevision Plus','ملاحظات'];
 window.exportCustomersExcel=async()=>{
  if(!window.XLSX){alert('مكتبة Excel لم تتحمّل. حدّث الصفحة وحاول مجدداً.');return;}
  const active=cache.customers.filter(c=>c.is_active!==false);
@@ -196,7 +196,7 @@ window.exportCustomersExcel=async()=>{
   const sv=(links||[]).filter(x=>x.customer_id===c.id);
   const extras={fiber:sv.find(x=>(x.service_name||'').toLowerCase()==='fiber'),iptv:sv.find(x=>(x.service_name||'').toLowerCase()==='iptv'),cable:sv.find(x=>(x.service_name||'').toLowerCase()==='cablevision plus')};
   const main=sv.find(x=>!['fiber','iptv','cablevision plus'].includes((x.service_name||'').toLowerCase()));
-  return {'الاسم':c.name||'','الهاتف':c.phone||'','العنوان':c.address||'','يوم التحصيل':c.collection_day||'','الخدمة الأساسية':main?.service_name||'','سعر الخدمة الأساسية':main?.price??'','Fiber':extras.fiber?'نعم':'لا','سعر Fiber':extras.fiber?.price??'','IPTV':extras.iptv?'نعم':'لا','سعر IPTV':extras.iptv?.price??'','Cablevision Plus':extras.cable?'نعم':'لا','سعر Cablevision Plus':extras.cable?.price??'','ملاحظات':c.notes||''};
+  return {'الاسم':c.name||'','الهاتف':c.phone||'','العنوان':c.address||'','يوم التحصيل':c.collection_day||'','الجابي':collectorName(c.collector_id),'الخدمة الأساسية':main?.service_name||'','سعر الخدمة الأساسية':main?.price??'','Fiber':extras.fiber?'نعم':'لا','سعر Fiber':extras.fiber?.price??'','IPTV':extras.iptv?'نعم':'لا','سعر IPTV':extras.iptv?.price??'','Cablevision Plus':extras.cable?'نعم':'لا','سعر Cablevision Plus':extras.cable?.price??'','ملاحظات':c.notes||''};
  });
  const ws=XLSX.utils.json_to_sheet(rows,{header:customerExcelHeaders});ws['!cols']=customerExcelHeaders.map(h=>({wch:Math.max(16,h.length+3)}));
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'المشتركين');XLSX.writeFile(wb,'FAWZINET_Customers.xlsx');
