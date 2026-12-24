@@ -186,7 +186,7 @@ window.openNextBulkReminder=()=>{
 };
 
 
-const customerExcelHeaders=['#','المشترك','اليوزر','الخدمة','الحالة','الحالي','يوم التحصيل','تاريخ الانتهاء','الرسم','الرصيد','الجوال','الهاتف','الفئة','العنوان','ملاحظاتي','تاريخ آخر جباية','قيمة آخر جباية','الجابي','Fiber','IPTV','Cablevision Plus'];
+const customerExcelHeaders=['#','المشترك','اليوزر','الخدمة','الحالة','الحالي','يوم التحصيل','الجابي','تاريخ الانتهاء','الرسم','الرصيد','الجوال','الهاتف','الفئة','العنوان','ملاحظاتي','تاريخ آخر جباية','قيمة آخر جباية','Fiber','IPTV','Cablevision Plus'];
 window.exportCustomersExcel=async()=>{
  if(!window.XLSX){alert('مكتبة Excel لم تتحمّل. حدّث الصفحة وحاول مجدداً.');return;}
  const active=cache.customers.filter(c=>c.is_active!==false);
@@ -199,7 +199,7 @@ window.exportCustomersExcel=async()=>{
   const balance=inv.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
   const last=cache.payments.filter(p=>inv.some(v=>v.id===p.invoice_id)).sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||'')))[0];
   const extraPrice=name=>{const x=sv.find(z=>(z.service_name||'').toLowerCase()===name.toLowerCase());return x?Number(x.price)||0:'';};
-  return {'#':i+1,'المشترك':c.name||'','اليوزر':'','الخدمة':sv.map(x=>x.service_name||'').filter(Boolean).join(' + '),'الحالة':c.is_active===false?'متوقف':'فعال','الحالي':sv.reduce((n,x)=>n+(Number(x.price)||0),0),'يوم التحصيل':c.collection_day||'','تاريخ الانتهاء':'','الرسم':main.reduce((n,x)=>{const base=cache.services.find(v=>v.id===x.service_id);return n+(Number(base?.price)||0);},0),'الرصيد':balance,'الجوال':c.phone||'','الهاتف':'','الفئة':'','العنوان':c.address||'','ملاحظاتي':c.notes||'','تاريخ آخر جباية':last?.payment_date||'','قيمة آخر جباية':last?.amount??'','الجابي':collectorName(c.collector_id),'Fiber':extraPrice('Fiber'),'IPTV':extraPrice('IPTV'),'Cablevision Plus':extraPrice('Cablevision Plus')};
+  return {'#':i+1,'المشترك':c.name||'','اليوزر':'','الخدمة':sv.map(x=>x.service_name||'').filter(Boolean).join(' + '),'الحالة':c.is_active===false?'متوقف':'فعال','الحالي':sv.reduce((n,x)=>n+(Number(x.price)||0),0),'يوم التحصيل':c.collection_day||'','الجابي':collectorName(c.collector_id),'تاريخ الانتهاء':'','الرسم':main.reduce((n,x)=>{const base=cache.services.find(v=>v.id===x.service_id);return n+(Number(base?.price)||0);},0),'الرصيد':balance,'الجوال':c.phone||'','الهاتف':'','الفئة':'','العنوان':c.address||'','ملاحظاتي':c.notes||'','تاريخ آخر جباية':last?.payment_date||'','قيمة آخر جباية':last?.amount??'','Fiber':extraPrice('Fiber'),'IPTV':extraPrice('IPTV'),'Cablevision Plus':extraPrice('Cablevision Plus')};
  });
  const ws=XLSX.utils.json_to_sheet(rows,{header:customerExcelHeaders});ws['!cols']=customerExcelHeaders.map(h=>({wch:Math.max(14,h.length+3)}));
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'المشتركين');XLSX.writeFile(wb,'FAWZINET_Customers.xlsx');
