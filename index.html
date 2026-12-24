@@ -279,29 +279,56 @@ window.importCustomersExcel=async(input)=>{
   const records=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});
   if(!records.length)throw new Error('لا توجد سطور مشتركين في الملف.');
   const normalize=v=>String(v??'').trim();
-  const existingPhones=new Set(cache.customers.map(c=>normalize(c.phone).replace(/\D/g,'')).filter(Boolean));
-  let created=0,skipped=0,failed=0;const errors=[];
+  const key=v=>normalize(v).replace(/\\s+/g,' ').toLocaleLowerCase('ar');
+  const digits=v=>normalize(v).replace(/\\D/g,'');
+  const parseMoney=v=>{const n=Number(normalize(v).replace(/[$,٬،]/g,'').replace(/[^0-9.\\-]/g,''));return Number.isFinite(n)?n:0;};
+  const existingByPhone=new Map(cache.customers.map(c=>[digits(c.phone),c]).filter(x=>x[0]));
+  const existingByName=new Map(cache.customers.map(c=>[key(c.name),c]).filter(x=>x[0]));
+  let created=0,matched=0,servicesAdded=0,skipped=0,failed=0;const errors=[];
   for(let i=0;i<records.length;i++){
    const row=records[i];
-   const pick=(...keys)=>{for(const key of keys){const value=normalize(row[key]);if(value)return value;}return '';};
+   const pick=(...keys)=>{for(const k of keys){const v=normalize(row[k]);if(v)return v;}return '';};
    const name=pick('الاسم','المشترك','اسم المشترك','اسم الزبون');
    const phone=pick('الجوال','الهاتف','رقم الهاتف','رقم الجوال','الموبايل');
-   const day=Number(pick('يوم التحصيل','يوم الجباية','يوم الدفع'));
-   if(!name||!Number.isInteger(day)||day<1||day>31){failed++;errors.push('السطر '+(i+2)+': اسم المشترك ويوم التحصيل (1–31) مطلوبان. البريد الإلكتروني ورقم الهاتف غير إلزاميين.');continue;}
-   const phoneKey=phone.replace(/\D/g,'');if(phoneKey&&existingPhones.has(phoneKey)){skipped++;continue;}
-   const payload={name,phone,address:normalize(row['العنوان']),collection_day:day,notes:normalize(row['ملاحظات']),is_active:true};
-   const {data:customer,error}=await db.from('customers').insert(payload).select().single();
-   if(error||!customer?.id){failed++;errors.push('السطر '+(i+2)+': '+(error?.message||'لم يتم تأكيد إنشاء المشترك.'));continue;}
-   created++;if(phoneKey)existingPhones.add(phoneKey);
-   const serviceRows=[],mainName=normalize(row['الخدمة الأساسية']);
-   if(mainName){const svc=cache.services.find(x=>x.name.toLowerCase()===mainName.toLowerCase());if(!svc)errors.push('السطر '+(i+2)+': أُضيف المشترك لكن الخدمة الأساسية غير موجودة في قائمة الخدمات: '+mainName);else serviceRows.push({customer_id:customer.id,service_id:svc.id,service_name:svc.name,price:Number(row['سعر الخدمة الأساسية'])||Number(svc.price)||0});}
-   for(const [label,priceCol] of [['Fiber','سعر Fiber'],['IPTV','سعر IPTV'],['Cablevision Plus','سعر Cablevision Plus']]){
-    const val=normalize(row[label]).toLowerCase();if(['نعم','yes','1','true','✓'].includes(val)){const svc=cache.services.find(x=>x.name.toLowerCase()===label.toLowerCase());serviceRows.push({customer_id:customer.id,service_id:svc?.id||null,service_name:label,price:Number(row[priceCol])||0});}
+   const dayRaw=pick('يوم التحصيل','يوم الجباية','يوم الدفع');
+   const day=Number(dayRaw);
+   if(!name){skipped++;errors.push('السطر '+(i+2)+': اسم المشترك غير موجود.');continue;}
+   let customer=existingByPhone.get(digits(phone))||(existingByName.get(key(name))||null);
+   if(!customer&&(!Number.isInteger(day)||day<1||day>31)){failed++;errors.push('السطر '+(i+2)+': لا يمكن إضافة مشترك جديد من دون يوم تحصيل صحيح (1–31).');continue;}
+   if(!customer){
+    const payload={name,phone,address:pick('العنوان'),collection_day:day,notes:pick('ملاحظات','ملاحظاتي'),is_active:true};
+    const {data:createdCustomer,error}=await db.from('customers').insert(payload).select().single();
+    if(error||!createdCustomer?.id){failed++;errors.push('السطر '+(i+2)+': '+(error?.message||'لم يتم تأكيد إنشاء المشترك.'));continue;}
+    customer=createdCustomer;created++;
+    if(digits(phone))existingByPhone.set(digits(phone),customer);existingByName.set(key(name),customer);
+   }else matched++;
+   const {data:existingLinks,error:linkError}=await db.from('customer_services').select('id').eq('customer_id',customer.id);
+   if(linkError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّرت قراءة الخدمات: '+linkError.message);continue;}
+   if((existingLinks||[]).length){continue;}
+   const serviceRows=[];
+   const mainName=pick('الخدمة الأساسية','الخدمة','اسم الخدمة','الباقة','Service');
+   const mainPrice=parseMoney(pick('سعر الخدمة الأساسية','الحالي','قيمة الاشتراك','سعر الاشتراك','سعر الخدمة','Price'));
+   if(mainName||mainPrice>0){
+    const serviceName=mainName||'اشتراك الإنترنت';
+    const svc=cache.services.find(x=>key(x.name)===key(serviceName));
+    serviceRows.push({customer_id:customer.id,service_id:svc?.id||null,service_name:svc?.name||serviceName,price:mainPrice>0?mainPrice:(Number(svc?.price)||0)});
    }
-   if(serviceRows.length){const {error:se}=await db.from('customer_services').insert(serviceRows);if(se){failed++;errors.push('السطر '+(i+2)+': أُضيف المشترك لكن تعذّر حفظ خدماته: '+se.message);}}
+   for(const [label,priceCols] of [['Fiber',['سعر Fiber','قيمة Fiber']],['IPTV',['سعر IPTV','قيمة IPTV']],['Cablevision Plus',['سعر Cablevision Plus','قيمة Cablevision Plus']]]){
+    const raw=pick(label,...priceCols),numeric=parseMoney(raw),flag=['نعم','yes','1','true','✓'].includes(raw.toLowerCase());
+    if(numeric>0||flag){
+     const svc=cache.services.find(x=>key(x.name)===key(label));
+     const separatePrice=parseMoney(pick(...priceCols));
+     serviceRows.push({customer_id:customer.id,service_id:svc?.id||null,service_name:svc?.name||label,price:numeric>0?numeric:(separatePrice>0?separatePrice:(Number(svc?.price)||0))});
+    }
+   }
+   if(serviceRows.length){
+    const {error:serviceError}=await db.from('customer_services').insert(serviceRows);
+    if(serviceError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّر حفظ أسعار الخدمات: '+serviceError.message);}
+    else servicesAdded+=serviceRows.length;
+   }else{skipped++;errors.push('السطر '+(i+2)+' — '+name+': لم أجد اسم خدمة أو قيمة اشتراك في أعمدة الملف.');}
   }
   await loadAll();render();
-  alert('انتهى الاستيراد.\nتمت إضافة: '+created+'\nتم تخطي المكرر: '+skipped+'\nأخطاء: '+failed+'\n'+errors.slice(0,8).join('\n'));
+  alert('انتهى الاستيراد/إصلاح الخدمات.\\nمشتركون جدد: '+created+'\\nمشتركون موجودون تم التعرف عليهم: '+matched+'\\nخدمات وأسعار تمت إضافتها: '+servicesAdded+'\\nصفوف تم تخطيها: '+skipped+'\\nأخطاء: '+failed+'\\n'+errors.slice(0,8).join('\\n'));
  }catch(e){alert('تعذّر استيراد ملف Excel: '+(e.message||e));}
  finally{input.value='';}
 };
