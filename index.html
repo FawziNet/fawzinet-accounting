@@ -286,7 +286,7 @@ window.importCustomersExcel=async(input)=>{
   const existingByName=new Map(cache.customers.map(c=>[key(c.name),c]).filter(x=>x[0]));
   let created=0,matched=0,servicesAdded=0,skipped=0,failed=0;const errors=[];
   for(let i=0;i<records.length;i++){
-   const row=records[i];
+   const row=Object.fromEntries(Object.entries(records[i]).map(([k,v])=>[normalize(k).replace(/^\\uFEFF/,''),v]));
    const pick=(...keys)=>{for(const k of keys){const v=normalize(row[k]);if(v)return v;}return '';};
    const name=pick('الاسم','المشترك','اسم المشترك','اسم الزبون');
    const phone=pick('الجوال','الهاتف','رقم الهاتف','رقم الجوال','الموبايل');
@@ -302,9 +302,8 @@ window.importCustomersExcel=async(input)=>{
     customer=createdCustomer;created++;
     if(digits(phone))existingByPhone.set(digits(phone),customer);existingByName.set(key(name),customer);
    }else matched++;
-   const {data:existingLinks,error:linkError}=await db.from('customer_services').select('id').eq('customer_id',customer.id);
+   const {data:existingLinks,error:linkError}=await db.from('customer_services').select('*').eq('customer_id',customer.id);
    if(linkError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّرت قراءة الخدمات: '+linkError.message);continue;}
-   if((existingLinks||[]).length){continue;}
    const serviceRows=[];
    const mainName=pick('الخدمة الأساسية','الخدمة','اسم الخدمة','الباقة','Service');
    const mainPrice=parseMoney(pick('سعر الخدمة الأساسية','الحالي','قيمة الاشتراك','سعر الاشتراك','سعر الخدمة','Price'));
@@ -322,10 +321,19 @@ window.importCustomersExcel=async(input)=>{
     }
    }
    if(serviceRows.length){
-    const {error:serviceError}=await db.from('customer_services').insert(serviceRows);
-    if(serviceError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّر حفظ أسعار الخدمات: '+serviceError.message);}
-    else servicesAdded+=serviceRows.length;
-   }else{skipped++;errors.push('السطر '+(i+2)+' — '+name+': لم أجد اسم خدمة أو قيمة اشتراك في أعمدة الملف.');}
+    for(const service of serviceRows){
+     const existing=(existingLinks||[]).find(x=>key(x.service_name)===key(service.service_name)||(service.service_id&&x.service_id===service.service_id));
+     if(existing){
+      const {error:serviceError}=await db.from('customer_services').update({service_id:service.service_id||existing.service_id,service_name:service.service_name,price:service.price}).eq('id',existing.id);
+      if(serviceError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّر تحديث سعر '+service.service_name+': '+serviceError.message);}
+      else servicesAdded++;
+     }else{
+      const {error:serviceError}=await db.from('customer_services').insert(service);
+      if(serviceError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّر حفظ سعر '+service.service_name+': '+serviceError.message);}
+      else{servicesAdded++;existingLinks.push({...service,id:null});}
+     }
+    }
+   }else if(!(existingLinks||[]).length){skipped++;errors.push('السطر '+(i+2)+' — '+name+': لم أجد اسم خدمة أو قيمة اشتراك في أعمدة الملف.');}
   }
   await loadAll();render();
   alert('انتهى الاستيراد/إصلاح الخدمات.\\nمشتركون جدد: '+created+'\\nمشتركون موجودون تم التعرف عليهم: '+matched+'\\nخدمات وأسعار تمت إضافتها: '+servicesAdded+'\\nصفوف تم تخطيها: '+skipped+'\\nأخطاء: '+failed+'\\n'+errors.slice(0,8).join('\\n'));
