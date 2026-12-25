@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   if (roleError) return json({ error: roleError.message }, 500);
   if (callerCollector) return json({ error: "Collectors cannot create accounts." }, 403);
 
-  let body: { collector_id?: string } = {};
+  let body: { collector_id?: string; action?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const collectorId = String(body.collector_id || "");
   if (!collectorId) return json({ error: "collector_id is required" }, 400);
@@ -53,13 +53,22 @@ Deno.serve(async (req) => {
     .eq("id", collectorId).maybeSingle();
   if (collectorError) return json({ error: collectorError.message }, 500);
   if (!collector || collector.is_active === false) return json({ error: "Collector not found or inactive" }, 404);
-  if (collector.auth_user_id) return json({ error: "This collector already has a login." }, 409);
-
   const localPart = collectorId.replaceAll("-", "").slice(0, 12);
-  const email = `collector-${localPart}@login.fawzinet.local`;
+  const email = collector.auth_user_id
+    ? (await admin.from("collectors").select("login_email").eq("id", collectorId).single()).data?.login_email
+    : `collector-${localPart}@login.fawzinet.local`;
+  const username = String(email || `collector-${localPart}@login.fawzinet.local`).split("@")[0];
   const bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);
   const password = Array.from(bytes, b => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$"[b % 60]).join("");
+
+  if (body.action === "reset_password") {
+    if (!collector.auth_user_id) return json({ error: "This collector does not have a login yet." }, 409);
+    const { error: passwordError } = await admin.auth.admin.updateUserById(collector.auth_user_id, { password });
+    if (passwordError) return json({ error: passwordError.message }, 400);
+    return json({ collector_id: collectorId, username, email, password });
+  }
+  if (collector.auth_user_id) return json({ error: "This collector already has a login." }, 409);
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
@@ -77,7 +86,7 @@ Deno.serve(async (req) => {
     return json({ error: linkError.message }, 500);
   }
 
-  return json({ collector_id: collectorId, email, password });
+  return json({ collector_id: collectorId, username, email, password });
 });
 
 function json(body: unknown, status = 200) {
