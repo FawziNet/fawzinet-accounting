@@ -351,7 +351,7 @@ window.renderBroadcastQueue=()=>{
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
   '<a class="button secondary" target="_blank" rel="noopener" onclick="prepareBroadcastReturn(\''+esc(x.c.id)+'\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
-  '<button onclick="markBroadcastSent(\''+esc(x.c.id)+'\')">تم الإرسال</button>'
+  ''
  ]);
  $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك وأرسل الرسالة. عندما ترجع إلى Fawzinet سيختفي اسمه تلقائياً من القائمة، ويبقى باقي المشتركين. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
  updateBroadcastExclusions();
