@@ -64,7 +64,7 @@ $$;
 
 -- Preserve unrelated application policies. Replace only the known legacy
 -- unrestricted policy name, then enable RLS without deleting every policy.
-DO $
+DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','whatsapp_broadcast_logs']
@@ -74,16 +74,16 @@ BEGIN
       EXECUTE format('DROP POLICY IF EXISTS fawzinet_admin_only ON public.%I', t);
     END IF;
   END LOOP;
-END $;
+END $$;
 
-DO $
+DO $$
 BEGIN
   IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
     EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs';
     EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs;
 CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
   END IF;
-END $;
+END $$;
 
 DROP POLICY IF EXISTS fawzinet_admin_all_customers ON public.customers;
 CREATE POLICY fawzinet_admin_all_customers ON public.customers
