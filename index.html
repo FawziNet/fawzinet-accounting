@@ -48,7 +48,7 @@ if(page==='archive'){title('أرشيف المشتركين');const archived=cache
 if(page==='reminders'){renderReminders(c);return;}
 if(page==='collectors'){title('الجباة');c.innerHTML=toolbar('إضافة جابي','collector')+'<div class="panel">'+table(['اسم الجابي','الهاتف','الحالة',''],cache.collectors.map(x=>[esc(x.name),esc(x.phone||'—'),x.is_active===false?'<span class="pill bad">متوقف</span>':'<span class="pill good">فعال</span>','<div class="actions"><button class="secondary" onclick="editRecord(\'collector\',\''+x.id+'\')">تعديل</button><button class="danger" onclick="deleteCollector(\''+x.id+'\')">حذف</button></div>']))+'</div>';return;}
 if(page==='services'){title('الخدمات');c.innerHTML=toolbar('إضافة خدمة','service')+'<div class="panel">'+table(['الخدمة','السعر','الحالة',''],cache.services.map(x=>[esc(x.name),money(x.price),x.is_active?'فعالة':'متوقفة',actionButtons('service',x.id)]))+'</div>';return;}
-if(page==='invoices'){title('الفواتير');c.innerHTML='<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button onclick="openForm(\'invoice\')">إنشاء فاتورة</button><button class="secondary" onclick="openBulkInvoiceModal()">Generate Invoices — إنشاء جماعي</button></div>'+'<div class="panel">'+table(['رقم الفاتورة','التاريخ','المشترك','الإجمالي','المدفوع','المتبقي','الحالة'],cache.invoices.filter(x=>within(x.invoice_date)).map(x=>[esc(x.invoice_number),esc(x.invoice_date),esc(customerName(x.customer_id)),money(x.total),money(x.amount_paid),money(Number(x.total)-Number(x.amount_paid)),status(x.status)]))+'</div>';return;}
+if(page==='invoices'){title('الفواتير');c.innerHTML='<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button onclick="openForm(\'invoice\')">إنشاء فاتورة</button><button class="secondary" onclick="openBulkInvoiceModal()">Generate Invoices — إنشاء جماعي</button><button class="danger" onclick="reviewDuplicateCharges()">مراجعة الشحنات المكررة</button></div>'+'<div class="panel">'+table(['رقم الفاتورة','التاريخ','المشترك','الإجمالي','المدفوع','المتبقي','الحالة'],cache.invoices.filter(x=>within(x.invoice_date)).map(x=>[esc(x.invoice_number),esc(x.invoice_date),esc(customerName(x.customer_id)),money(x.total),money(x.amount_paid),money(Number(x.total)-Number(x.amount_paid)),status(x.status)]))+'</div>';return;}
 if(page==='payments'){title('التحصيل والإيصالات');c.innerHTML=toolbar('تسجيل دفعة','payment')+'<div class="panel">'+table(['رقم الإيصال','التاريخ','الفاتورة','المبلغ','الطريقة','ملاحظات'],cache.payments.filter(x=>within(x.payment_date)).map(x=>[esc(x.receipt_number),esc(String(x.payment_date||'').slice(0,10)),esc(invoiceNo(x.invoice_id)),money(x.amount),esc(x.method),esc(x.notes)]))+'</div>';return;}
 if(page==='expenses'){title('المصاريف');c.innerHTML=toolbar('إضافة مصروف','expense')+'<div class="panel">'+table(['الوصف','التاريخ','المبلغ'],cache.expenses.filter(x=>within(x.expense_date)).map(x=>[esc(x.description),esc(x.expense_date),money(x.amount)]))+'</div>';}}
 function card(a,b,cl=''){return '<div class="card '+cl+'"><span>'+a+'</span><strong>'+b+'</strong></div>';}
@@ -359,6 +359,38 @@ title('ملف المشترك — '+(x.name||''));
 $('content').innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="secondary" onclick="backToCustomers()">رجوع إلى المشتركين</button><button onclick="editRecord(\'customer\',\''+id+'\')">تعديل بيانات المشترك</button><button style="background:#16845b" onclick="collectCustomer(\''+id+'\')">جباية</button><button class="secondary" onclick="chargeCustomer(\''+id+'\')">شحن بقيمة الاشتراك</button><button class="danger" onclick="deleteLastCharge(\''+id+'\')">حذف آخر شحن</button></div><div class="cards">'+card('الرصيد المستحق',money(outstanding),'red')+card('عدد الفواتير',invoices.length)+card('عدد الخدمات',(svcs||[]).length)+'</div><div class="panel"><h3>معلومات المشترك</h3><div class="formgrid"><p><b>رقم الزبون:</b> '+esc(String(cache.customers.filter(c=>c.is_active!==false).findIndex(c=>c.id===id)+1))+'</p><p><b>الاسم:</b> '+esc(x.name)+'</p><p><b>الهاتف:</b> '+esc(x.phone||'—')+'</p><p><b>العنوان:</b> '+esc(x.address||'—')+'</p><p><b>الجابي المسؤول:</b> '+esc(collectorName(x.collector_id))+'</p><p><b>يوم التحصيل:</b> '+esc(x.collection_day||'—')+'</p><p><b>الحالة:</b> '+(x.is_active?'<span class="pill good">فعال</span>':'<span class="pill bad">موقوف</span>')+'</p><p><b>ملاحظات:</b> '+esc(x.notes||'—')+'</p></div></div><div class="panel" style="margin-top:14px"><h3>الخدمات</h3>'+table(['الخدمة','السعر'],(svcs||[]).map(v=>[esc(v.service_name||'—'),money(v.price)]))+'</div><div class="panel" style="margin-top:14px"><h3>الفواتير والتشريج</h3>'+table(['رقم الفاتورة','التاريخ','الاستحقاق','الإجمالي','المدفوع','المتبقي'],invoices.map(v=>[esc(v.invoice_number),esc(v.invoice_date),esc(v.due_date||'—'),money(v.total),money(v.amount_paid),money(Math.max(0,Number(v.total)-Number(v.amount_paid)))]))+'</div>';
 };
 window.backToCustomers=()=>{page='customers';render();};window.chargeCustomer=id=>openModal('invoice',{customer_id:id,invoice_date:dateNow(),invoice_number:'INV-'+Date.now().toString().slice(-8),subscription_charge:true,subscription_months:1});window.collectCustomer=id=>openModal('payment',{customer_id:id});
+window.reviewDuplicateCharges=async()=>{
+ const {data:all,error}=await db.from('invoices').select('*');
+ if(error){alert('تعذّرت قراءة الفواتير. لم يتم تغيير أي بيانات: '+error.message);return;}
+ const covered=(all||[]).map(v=>({invoice:v,meta:Array.isArray(v.items)?v.items.find(it=>it&&it.type==='subscription_coverage'):null})).filter(x=>x.meta&&x.meta.coverage_start&&x.meta.coverage_end);
+ const key=x=>[x.invoice.customer_id,x.meta.coverage_start,x.meta.coverage_end,x.meta.months||1,Number(x.meta.monthly_amount||0).toFixed(2)].join('|');
+ const groups=new Map();for(const x of covered){const k=key(x),g=groups.get(k)||[];g.push(x);groups.set(k,g);}
+ const dup=[...groups.values()].filter(g=>g.length>1);
+ if(!dup.length){alert('ما لقيت شحنات مكررة مؤكدة بنفس المشترك وفترة التغطية والمبلغ. ما انحذف شي.');return;}
+ const ids=dup.flatMap(g=>g.map(x=>x.invoice.id));
+ const [p,r,it]=await Promise.all([db.from('payments').select('id,invoice_id').in('invoice_id',ids),db.from('receipts').select('id,invoice_id').in('invoice_id',ids),db.from('invoice_items').select('id,invoice_id').in('invoice_id',ids)]);
+ const bad=[p,r,it].find(x=>x.error);if(bad){alert('تعذّر فحص ارتباطات الفواتير. لم يتم حذف أي شيء: '+bad.error.message);return;}
+ const candidates=[],rows=[];
+ for(const g of dup){g.sort((a,b)=>String(a.invoice.created_at||a.invoice.invoice_date).localeCompare(String(b.invoice.created_at||b.invoice.invoice_date)));
+  for(let i=0;i<g.length;i++){const x=g[i],v=x.invoice,paid=Number(v.amount_paid||0),hasPayment=(p.data||[]).some(z=>z.invoice_id===v.id),hasReceipt=(r.data||[]).some(z=>z.invoice_id===v.id);
+   const keeper=i===0,safe=!keeper&&paid<=0&&!hasPayment&&!hasReceipt;
+   if(safe)candidates.push(v.id);
+   rows.push('<tr><td>'+esc(customerName(v.customer_id))+'</td><td>'+esc(v.invoice_date||'—')+'</td><td>'+esc(x.meta.coverage_start)+' إلى '+esc(x.meta.coverage_end)+'</td><td>'+money(v.total)+'</td><td>'+money(paid)+'</td><td>'+(keeper?'الاحتفاظ بالأولى':safe?'مرشحة للإلغاء':'محميّة — فيها قبض أو إيصال')+'</td></tr>');
+  }
+ }
+ window._duplicateChargeIds=candidates;
+ $('modalTitle').textContent='مراجعة الشحنات المكررة';
+ $('modalSave').style.display='none';
+ $('modalBody').innerHTML='<div class="notice">تم العثور على '+dup.length+' مجموعات مكررة. سيبقى أقدم شحن بكل مجموعة. لن تُلغى أي فاتورة عليها دفعة أو إيصال. الفواتير المرشحة للإلغاء: <b>'+candidates.length+'</b>.</div><div class="tablewrap"><table><thead><tr><th>المشترك</th><th>تاريخ الشحن</th><th>فترة التغطية</th><th>القيمة</th><th>المدفوع</th><th>القرار</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><button class="danger" style="margin-top:12px" '+(candidates.length?'':'disabled')+' onclick="deleteDuplicateCharges()">إلغاء الشحنات المكررة المرشحة</button>';
+ $('modal').classList.remove('hidden');
+};
+window.deleteDuplicateCharges=async()=>{
+ const ids=Array.isArray(window._duplicateChargeIds)?window._duplicateChargeIds:[];
+ if(!ids.length){alert('ما في شحنات آمنة للإلغاء.');return;}
+ if(!confirm('تأكيد: إلغاء '+ids.length+' فاتورة شحن مكررة غير مدفوعة فقط؟ ستبقى الشحنة الأولى وأي فاتورة مرتبطة بقبض أو إيصال.'))return;
+ for(const id of ids){const {error:itemError}=await db.from('invoice_items').delete().eq('invoice_id',id);if(itemError){alert('توقف الإلغاء لحماية البيانات: '+itemError.message);return;}const {error}=await db.from('invoices').delete().eq('id',id);if(error){alert('توقف الإلغاء: '+error.message);return;}}
+ window._duplicateChargeIds=[];await loadAll();render();$('modal').classList.add('hidden');alert('تم إلغاء '+ids.length+' شحنة مكررة غير مدفوعة. الشحنات الأولى والمدفوعات محفوظة.');
+};
 window.deleteLastCharge=async id=>{
  const customer=cache.customers.find(c=>c.id===id);if(!customer)return;
  const charges=cache.invoices.filter(v=>v.customer_id===id&&Array.isArray(v.items)&&v.items.some(it=>it&&it.type==='subscription_coverage')).sort((a,b)=>String(b.created_at||b.invoice_date||'').localeCompare(String(a.created_at||a.invoice_date||'')));
