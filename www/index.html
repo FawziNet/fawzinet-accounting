@@ -69,7 +69,8 @@ async function renderCollectorsAdmin(container){
  container.innerHTML=toolbar('إضافة جابي','collector')+'<div class="notice">محفظة كل جابي تعرض المقبوضات التي سجّلها ناقص المبالغ التي سلّمها للإدارة.</div><div class="panel">'+table(['اسم الجابي','الهاتف','الحالة','اسم المستخدم','المحفظة','الإجراءات'],rows)+'</div>';
 }
 window.provisionCollectorLogin=async id=>{const {data,error}=await db.functions.invoke('create-collector',{body:{collector_id:id}});if(error){alert('تعذّر إنشاء حساب الدخول: '+error.message);return;}await loadAll();render();alert('بيانات دخول الجابي — احفظها الآن.\\nاسم المستخدم: '+(data.username||String(data.email||'').split('@')[0])+'\\nكلمة المرور: '+data.password+'\\nلن تظهر كلمة المرور مرة ثانية.');};
-window.resetCollectorPassword=async id=>{const {data,error}=await db.functions.invoke('create-collector',{body:{collector_id:id,action:'reset_password'}});if(error){alert('تعذّر تغيير كلمة المرور: '+error.message);return;}alert('بيانات الدخول الجديدة — احفظها الآن.\\nاسم المستخدم: '+(data.username||String(data.email||'').split('@')[0])+'\\nكلمة المرور: '+data.password);};\nwindow.settleCollector=async id=>{
+window.resetCollectorPassword=async id=>{const {data,error}=await db.functions.invoke('create-collector',{body:{collector_id:id,action:'reset_password'}});if(error){alert('تعذّر تغيير كلمة المرور: '+error.message);return;}alert('بيانات الدخول الجديدة — احفظها الآن.\\nاسم المستخدم: '+(data.username||String(data.email||'').split('@')[0])+'\\nكلمة المرور: '+data.password);};
+window.settleCollector=async id=>{
  const collector=cache.collectors.find(x=>x.id===id);if(!collector)return;
  const amount=Number(prompt('قديش استلمت من '+collector.name+'؟ أدخل المبلغ بالدولار:'));
  if(!Number.isFinite(amount)||amount<=0)return;
@@ -97,7 +98,7 @@ async function renderCollectorPortal(){
  title(page==='partial'?'المشتركون — مدفوع جزئياً':'المشتركون — Pending');
  $('content').innerHTML='<div class="cards">'+card('محفظتي الحالية',wallet,'green')+card('عدد الفواتير الظاهرة',rows.length)+'</div><div class="panel"><h3>'+(page==='partial'?'المشتركون الذين دفعوا جزءاً من الفاتورة':'المشتركون الذين لم يدفعوا أي مبلغ')+'</h3>'+(rows.length?table(['اسم الزبون','العنوان','رقم الهاتف','رقم الفاتورة','قيمة الفاتورة','المدفوع','المتبقي','الإجراء'],rows):'<div class="empty">لا توجد جبايات حالياً</div>')+'</div><div class="panel" style="margin-top:14px"><h3>حركة محفظتي — آخر 50 حركة</h3>'+table(['الحركة','المبلغ','التاريخ','ملاحظة'],walletHistory)+'</div>';
 }
-window.collectorWhatsApp=phone=>{let p=String(phone||'').replace(/\\D/g,'').replace(/^00/,'');if(p.startsWith('0'))p='961'+p.slice(1);else if(p.length===8)p='961'+p;if(!p){alert('رقم هاتف الزبون غير متوفر.');return;}window.open('https://wa.me/'+p,'_blank');};
+window.collectorWhatsApp=phone=>{let p=String(phone||'').replace(/\D/g,'').replace(/^00/,'');if(p.startsWith('0'))p='961'+p.slice(1);else if(p.length===8)p='961'+p;if(!p){alert('رقم هاتف الزبون غير متوفر.');return;}window.open('https://wa.me/'+p,'_blank');};
 window.collectorCollect=async invoiceId=>{
  const invoice=cache.invoices.find(x=>x.id===invoiceId);if(!invoice)return;
  const remaining=Math.max(0,Number(invoice.total||0)-Number(invoice.amount_paid||0));
