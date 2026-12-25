@@ -351,11 +351,11 @@ window.renderBroadcastQueue=()=>{
   '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
   esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
-  '<a class="button secondary" target="_blank" rel="noopener" onclick="markBroadcastSent(\''+esc(x.c.id)+',true\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<a class="button secondary" target="_blank" rel="noopener" onclick="markBroadcastSent(\''+esc(x.c.id)+'\',true)" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
   ''
  ]);
- $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك وأرسل الرسالة. عندما ترجع إلى Fawzinet سيختفي اسمه تلقائياً من القائمة، ويبقى باقي المشتركين. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
+ $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك وأرسل الرسالة. بمجرد الضغط على زر واتساب سيُعتبر التذكير مُرسلاً ويختفي اسم المشترك فوراً من القائمة. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">اضغط واتساب بجانب المشترك؛ سيُزال من القائمة فوراً.</div></div>';
  updateBroadcastExclusions();
 };
 window.updateBroadcastExclusions=()=>{
