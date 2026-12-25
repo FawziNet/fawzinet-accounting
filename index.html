@@ -205,13 +205,20 @@ function broadcastPhone(value){
  return p;
 }
 function broadcastMessage(c,balance,subscription){
- return 'مرحباً '+(c.name||'')+'، قيمة اشتراكك الشهري هي '+money(subscription)+'، والرصيد المتبقي عليك هو '+money(balance)+'. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.';
+ const choice=$('bcMessageChoice')?.value||'';
+ const values={name:c.name||'',amount:money(balance),subscription:money(subscription),date:new Date().toLocaleDateString('en-GB')};
+ let msg='';
+ if(choice==='custom')msg=$('bcCustomMessage')?.value||'';
+ else if(choice==='before'||choice==='today'||choice==='late')msg=getReminderTemplates()[choice]||'';
+ else if(choice==='default')msg='مرحباً {name}، قيمة اشتراكك الشهري هي {subscription}، والرصيد المتبقي عليك هو {amount}. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.';
+ return String(msg).replaceAll('{name}',values.name).replaceAll('{amount}',values.amount).replaceAll('{subscription}',values.subscription).replaceAll('{date}',values.date).trim();
 }
 function renderBroadcast(container){
  title('WhatsApp Business Broadcast');
  container.innerHTML='<div class="panel"><h3>تحديد المشتركين للإرسال الجماعي</h3><p class="muted">الإرسال لا يبدأ إلا بعد المعاينة والضغط اليدوي على زر الإرسال. تتضمن الرسالة اسم المشترك وقيمة اشتراكه الشهري والرصيد المتبقي.</p><div class="notice">ملاحظة Meta: الرسائل النصية الحرة قد تُقبل فقط ضمن نافذة خدمة العملاء المفتوحة (24 ساعة). الإرسال خارجها يتطلب قالباً معتمداً؛ إعداد القوالب مؤجل كما اتفقنا.</div><div class="formgrid">'+
  '<div><label><input id="bcUseDays" type="checkbox" checked style="width:auto;margin-left:7px">تفعيل فلتر يوم التحصيل</label><div class="filters"><div><label>من يوم</label><select id="bcDayFrom">'+reminderDayOptions(1)+'</select></div><div><label>إلى يوم</label><select id="bcDayTo">'+reminderDayOptions(31)+'</select></div></div></div>'+
  '<div><label>أقل رصيد متبقٍ ($)</label><input id="bcMinBalance" type="number" min="1" step="0.01" value="1"></div>'+
+ '<div><label>اختيار قالب الرسالة — اختَر بنفسك قبل كل إرسال</label><select id="bcMessageChoice" onchange="toggleBroadcastCustomMessage()"><option value="">— اختر القالب —</option><option value="before">قبل موعد التحصيل</option><option value="today">يوم التحصيل</option><option value="late">تذكير بالمبلغ المتأخر</option><option value="default">رسالة الاشتراك والرصيد</option><option value="custom">كتابة رسالة جديدة</option></select><div id="bcCustomWrap" class="hidden"><label>نص الرسالة</label><textarea id="bcCustomMessage" rows="4" placeholder="اكتب رسالتك هنا. المتغيرات: {name} {amount} {subscription} {date}"></textarea></div><p class="muted">المتغيرات: {name} اسم المشترك، {amount} الرصيد المتبقي، {subscription} قيمة الاشتراك، {date} تاريخ اليوم. القالب لا يُختار تلقائياً.</p></div>'+
  '<div><label><input id="bcPartial" type="checkbox" style="width:auto;margin-left:7px">الدفعات الجزئية فقط (مستقل عن يوم التحصيل عند تعطيل فلتر الأيام)</label></div>'+
  '<div><label><input id="bcOverdue" type="checkbox" style="width:auto;margin-left:7px">المتأخرون عن الدفع فقط</label></div>'+
  '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="previewBroadcast()">معاينة المستلمين والرسائل</button><button class="secondary" onclick="clearBroadcastPreview()">مسح المعاينة</button></div></div>'+
@@ -219,7 +226,14 @@ function renderBroadcast(container){
  loadBroadcastHistory();
 }
 window.clearBroadcastPreview=()=>{broadcastPreview=[];$('bcPreview').innerHTML='';};
+window.toggleBroadcastCustomMessage=()=>{
+ const choice=$('bcMessageChoice')?.value||'';
+ $('bcCustomWrap')?.classList.toggle('hidden',choice!=='custom');
+};
 window.previewBroadcast=()=>{
+ const choice=$('bcMessageChoice')?.value||'';
+ if(!choice){alert('اختَر قالب الرسالة أو اختر كتابة رسالة جديدة قبل المعاينة.');return;}
+ if(choice==='custom'&&!String($('bcCustomMessage')?.value||'').trim()){alert('اكتب نص الرسالة أولاً.');return;}
  const useDays=$('bcUseDays').checked,from=Number($('bcDayFrom').value),to=Number($('bcDayTo').value),min=Number($('bcMinBalance').value||1),partial=$('bcPartial').checked,overdue=$('bcOverdue').checked;
  if(useDays&&(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to)){alert('نطاق أيام التحصيل غير صحيح.');return;}
  if(!Number.isFinite(min)||min<1){alert('أقل رصيد يجب أن يكون دولاراً واحداً أو أكثر.');return;}
