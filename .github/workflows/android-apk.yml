@@ -42,6 +42,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing SUPABASE_PUBLISHABLE_KEY repository secret"; exit 1; }
+          case "$SUPABASE_PUBLISHABLE_KEY" in NEXT_PUBLIC_SUPABASE_ANON_KEY|NEXT_PUBLIC_*|*KEY*NAME*) echo "Invalid placeholder: provide the actual Supabase publishable key"; exit 1;; esac
           printf 'window.FAWZINET_SUPABASE_KEY = %s;\n' "$(node -e 'process.stdout.write(JSON.stringify(process.env.SUPABASE_PUBLISHABLE_KEY))')" > www/supabase-config.js
       - name: Generate Android project
         run: npx cap add android
