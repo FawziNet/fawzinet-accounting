@@ -1,4 +1,5 @@
 name: Build Fawzinet Android APK
+# Trigger build for the latest verified application fixes
 on:
   workflow_dispatch:
   push:
