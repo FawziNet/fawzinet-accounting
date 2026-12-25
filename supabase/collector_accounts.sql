@@ -61,7 +61,7 @@ $$;
 DO $$
 DECLARE t text; p record;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','collector_profiles','whatsapp_broadcast_logs']
+  FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','whatsapp_broadcast_logs']
   LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
