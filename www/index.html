@@ -308,6 +308,8 @@ function renderBroadcast(container){
  '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="previewBroadcast()">معاينة المستلمين والرسائل</button><button class="secondary" onclick="clearBroadcastPreview()">مسح المعاينة</button></div></div>'+
  '<div id="bcPreview" style="margin-top:14px"></div><div id="bcHistory" style="margin-top:14px"></div>';
  loadBroadcastHistory();
+ // Always start with no template selected; require the operator to choose explicitly.
+ const templateSelect=$('bcMessageChoice');if(templateSelect)templateSelect.selectedIndex=0;
 }
 window.clearBroadcastPreview=()=>{broadcastPreview=[];$('bcPreview').innerHTML='';};
 window.toggleBroadcastCustomMessage=()=>{
@@ -371,15 +373,21 @@ window.prepareBroadcastReturn=id=>{
   pendingBroadcastReturnId=id;
   broadcastWentToBackground=false;
 };
+function completeBroadcastReturn(){
+  if(!pendingBroadcastReturnId||!broadcastWentToBackground)return;
+  const id=pendingBroadcastReturnId;
+  pendingBroadcastReturnId=null;
+  broadcastWentToBackground=false;
+  window.markBroadcastSent(id,true);
+}
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'&&pendingBroadcastReturnId)broadcastWentToBackground=true;
-  if(document.visibilityState==='visible'&&pendingBroadcastReturnId&&broadcastWentToBackground){
-    const id=pendingBroadcastReturnId;
-    pendingBroadcastReturnId=null;
-    broadcastWentToBackground=false;
-    window.markBroadcastSent(id,true);
-  }
+  if(document.visibilityState==='visible')completeBroadcastReturn();
 });
+// Android WebView may resume without firing visibilitychange; use blur/focus and pageshow too.
+window.addEventListener('blur',()=>{if(pendingBroadcastReturnId)broadcastWentToBackground=true;});
+window.addEventListener('focus',completeBroadcastReturn);
+window.addEventListener('pageshow',completeBroadcastReturn);
 window.markBroadcastSent=async(id,automatic=false)=>{
  const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
  if(!automatic&&!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
