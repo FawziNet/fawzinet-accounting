@@ -40,6 +40,23 @@ AS $$
   SELECT c.id FROM public.collectors c WHERE c.auth_user_id = auth.uid() AND c.is_active = true LIMIT 1;
 $$;
 
+
+CREATE OR REPLACE FUNCTION public.collector_can_view_customer(p_customer_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.customers c
+    WHERE c.id = p_customer_id
+      AND c.collector_id = public.current_fawzinet_collector_id()
+      AND EXISTS (
+        SELECT 1 FROM public.invoices i
+        WHERE i.customer_id = c.id AND COALESCE(i.amount_paid,0) < COALESCE(i.total,0)
+      )
+  );
+$;
+
 -- Remove the old broad authenticated policies and replace them with role-aware policies.
 DO $$
 DECLARE t text; p record;
@@ -59,12 +76,30 @@ END $$;
 CREATE POLICY fawzinet_admin_all_customers ON public.customers
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 CREATE POLICY collector_read_assigned_customers ON public.customers
-  FOR SELECT TO authenticated USING (collector_id = public.current_fawzinet_collector_id());
+  FOR SELECT TO authenticated USING (public.collector_can_view_customer(id));
+
+
+CREATE OR REPLACE FUNCTION public.prevent_delete_linked_collector()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $
+BEGIN
+  IF OLD.auth_user_id IS NOT NULL THEN
+    RAISE EXCEPTION 'لا يمكن حذف جابي لديه حساب دخول؛ أوقف الحساب بدلاً من حذفه.';
+  END IF;
+  RETURN OLD;
+END;
+$;
+DROP TRIGGER IF EXISTS protect_linked_collector_delete ON public.collectors;
+CREATE TRIGGER protect_linked_collector_delete
+BEFORE DELETE ON public.collectors
+FOR EACH ROW EXECUTE FUNCTION public.prevent_delete_linked_collector();
 
 CREATE POLICY fawzinet_admin_all_collectors ON public.collectors
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 CREATE POLICY collector_read_self ON public.collectors
-  FOR SELECT TO authenticated USING (id = public.current_fawzinet_collector_id());
+  FOR SELECT TO authenticated USING (auth_user_id = auth.uid());
 
 CREATE POLICY fawzinet_admin_all_customer_services ON public.customer_services
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
