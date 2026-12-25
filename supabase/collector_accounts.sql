@@ -71,7 +71,10 @@ BEGIN
       END LOOP;
     END IF;
   END LOOP;
-END $$;
+  IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
+    EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
+  END IF;
+END $;
 
 CREATE POLICY fawzinet_admin_all_customers ON public.customers
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
@@ -142,8 +145,6 @@ CREATE POLICY fawzinet_admin_all_receipts ON public.receipts
 CREATE POLICY fawzinet_admin_all_invoice_items ON public.invoice_items
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 CREATE POLICY fawzinet_admin_all_expenses ON public.expenses
-  FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
-CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 
 CREATE OR REPLACE FUNCTION public.collector_record_payment(
