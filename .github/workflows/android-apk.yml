@@ -25,6 +25,17 @@ jobs:
         run: npm install
       - name: Bundle Supabase client locally for Android
         run: cp node_modules/@supabase/supabase-js/dist/umd/supabase.js www/supabase-js.js
+      - name: Validate application JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          html = open('www/index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>', html)
+          if not scripts:
+              raise SystemExit('No inline application script found')
+          open('/tmp/fawzinet-inline.js', 'w', encoding='utf-8').write(scripts[-1])
+          PY
+          node --check /tmp/fawzinet-inline.js
       - name: Generate Android Supabase configuration
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
