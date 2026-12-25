@@ -96,7 +96,7 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I',
       p.policyname, p.schemaname, p.tablename);
   END LOOP;
-END $;
+END $$;
 
 -- Preserve the existing WhatsApp log access rules after the policy reset above.
 CREATE POLICY whatsapp_broadcast_logs_insert_own ON public.whatsapp_broadcast_logs
