@@ -27,6 +27,13 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // Only the explicitly configured owner account may provision collector logins.
+  // A normal authenticated user who is not a collector is NOT an administrator.
+  const ownerEmail = "fkawekji@gmail.com";
+  if ((caller.email || "").trim().toLowerCase() !== ownerEmail) {
+    return json({ error: "Only the Fawzinet owner can create collector accounts." }, 403);
+  }
+
   const { data: callerCollector, error: roleError } = await admin
     .from("collectors").select("id").eq("auth_user_id", caller.id).maybeSingle();
   if (roleError) return json({ error: roleError.message }, 500);
