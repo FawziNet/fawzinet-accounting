@@ -23,6 +23,8 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         run: npm install
+      - name: Bundle Supabase client locally for Android
+        run: cp node_modules/@supabase/supabase-js/dist/umd/supabase.js www/supabase-js.js
       - name: Generate Android Supabase configuration
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
