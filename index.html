@@ -32,7 +32,7 @@ $('changeKey').onclick=()=>showLogin(true);
 $('saveKey').onclick=()=>{const k=$('pubkey').value.trim();if(!k.startsWith('sb_publishable_')){message('تأكد من المفتاح؛ يجب أن يبدأ بـ sb_publishable_');return;}localStorage.setItem('fawzinet_public_key',k);initClient(k);showLogin(false);};
 $('signIn').onclick=async()=>{message('جارٍ تسجيل الدخول...');const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){message(error.message);return;}user=data.user;await enterApp();};
 $('logout').onclick=async()=>{await db.auth.signOut();location.reload();};
-async function enterApp(){const {data:collector}=await db.from('collectors').select('id,name,is_active,login_email').eq('auth_user_id',user.id).maybeSingle();collectorSession=collector&&collector.is_active!==false?collector:null;$('login').classList.add('hidden');$('app').classList.remove('hidden');if(collectorSession){page='pending';$('pageTitle').textContent='الجباية';$('fromDate').parentElement.style.display='none';$('nav').innerHTML='<button class="active" data-page="pending">Pending</button><button data-page="partial">مدفوع جزئياً</button>';document.querySelector('header small').textContent='حساب الجابي — '+(collectorSession.name||'');}await loadAll();render();}
+async function enterApp(){const {data:collector}=await db.from('collectors').select('id,name,is_active,login_email').eq('auth_user_id',user.id).maybeSingle();collectorSession=collector||null;$('login').classList.add('hidden');$('app').classList.remove('hidden');if(collectorSession){page='pending';$('pageTitle').textContent='الجباية';$('fromDate').parentElement.style.display='none';$('nav').innerHTML='<button class="active" data-page="pending">Pending</button><button data-page="partial">مدفوع جزئياً</button>';document.querySelector('header small').textContent='حساب الجابي — '+(collectorSession.name||'');}await loadAll();render();}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b)return;page=b.dataset.page;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));render();});
 $('applyDates').onclick=()=>{range={from:$('fromDate').value,to:$('toDate').value};render();};
 $('thisMonth').onclick=()=>{const d=new Date();range={from:new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10),to:dateNow()};$('fromDate').value=range.from;$('toDate').value=range.to;render();};
@@ -72,6 +72,7 @@ window.settleCollector=async id=>{
  await loadAll();render();alert('تم تسجيل استلام '+money(amount)+' من '+collector.name+'. الرصيد المتبقي: '+money(data?.balance||0));
 };
 async function renderCollectorPortal(){
+ if(!collectorSession.is_active){title('الحساب موقوف');$('content').innerHTML='<div class="notice">هذا الحساب موقوف حالياً. راجع الإدارة لإعادة تفعيله.</div>';return;}
  const rows=[];
  for(const inv of cache.invoices){
   const customer=cache.customers.find(x=>x.id===inv.customer_id);if(!customer)continue;
