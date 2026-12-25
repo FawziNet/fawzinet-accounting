@@ -216,12 +216,9 @@ BEGIN
   VALUES (p_invoice_id, p_amount, 'REC-' || right(replace(gen_random_uuid()::text,'-',''),8), now(), COALESCE(NULLIF(p_method,''),'قبض بالمكتب'), p_notes, v_collector_id)
   RETURNING * INTO v_payment;
 
+  -- The existing payment_update_invoice trigger recalculates amount_paid and status
+  -- from payments. Do not update invoices here, or the invoice total may be counted twice.
   v_paid := COALESCE(v_invoice.amount_paid,0) + p_amount;
-  UPDATE public.invoices
-  SET amount_paid = v_paid,
-      status = CASE WHEN v_paid >= v_invoice.total THEN 'paid' ELSE 'partial' END,
-      updated_at = now()
-  WHERE id = p_invoice_id;
 
   INSERT INTO public.collector_wallet_transactions(collector_id, transaction_type, amount, payment_id, notes)
   VALUES (v_collector_id, 'collection', p_amount, v_payment.id, 'تحصيل من المشترك');
