@@ -27,7 +27,11 @@ LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT auth.uid() IS NOT NULL
-     AND lower(COALESCE(auth.jwt() ->> 'email', '')) = 'fkawekji@gmail.com'
+     AND auth.uid() IN (
+       'f4de7792-3589-4882-a033-3791fd4d7a9d'::uuid,
+       '56fd8685-73dc-434a-84ac-8897467f558c'::uuid,
+       '741cff89-66fa-45b7-83a2-b37ada8b38ee'::uuid
+     )
      AND NOT EXISTS (
        SELECT 1 FROM public.collectors c WHERE c.auth_user_id = auth.uid()
      );
@@ -76,12 +80,15 @@ DO $
 BEGIN
   IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
     EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs';
-    EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
+    EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs;
+CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
   END IF;
 END $;
 
+DROP POLICY IF EXISTS fawzinet_admin_all_customers ON public.customers;
 CREATE POLICY fawzinet_admin_all_customers ON public.customers
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS collector_read_assigned_customers ON public.customers;
 CREATE POLICY collector_read_assigned_customers ON public.customers
   FOR SELECT TO authenticated USING (public.collector_can_view_customer(id));
 
@@ -103,17 +110,23 @@ CREATE TRIGGER protect_linked_collector_delete
 BEFORE DELETE ON public.collectors
 FOR EACH ROW EXECUTE FUNCTION public.prevent_delete_linked_collector();
 
+DROP POLICY IF EXISTS fawzinet_admin_all_collectors ON public.collectors;
 CREATE POLICY fawzinet_admin_all_collectors ON public.collectors
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS collector_read_self ON public.collectors;
 CREATE POLICY collector_read_self ON public.collectors
   FOR SELECT TO authenticated USING (auth_user_id = auth.uid());
 
+DROP POLICY IF EXISTS fawzinet_admin_all_customer_services ON public.customer_services;
 CREATE POLICY fawzinet_admin_all_customer_services ON public.customer_services
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS fawzinet_admin_all_services ON public.services;
 CREATE POLICY fawzinet_admin_all_services ON public.services
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS fawzinet_admin_all_invoices ON public.invoices;
 CREATE POLICY fawzinet_admin_all_invoices ON public.invoices
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS collector_read_assigned_due_invoices ON public.invoices;
 CREATE POLICY collector_read_assigned_due_invoices ON public.invoices
   FOR SELECT TO authenticated USING (
     amount_paid < total AND EXISTS (
@@ -123,21 +136,28 @@ CREATE POLICY collector_read_assigned_due_invoices ON public.invoices
     )
   );
 
+DROP POLICY IF EXISTS fawzinet_admin_all_payments ON public.payments;
 CREATE POLICY fawzinet_admin_all_payments ON public.payments
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS collector_read_own_payments ON public.payments;
 CREATE POLICY collector_read_own_payments ON public.payments
   FOR SELECT TO authenticated USING (collector_id = public.current_fawzinet_collector_id());
 
+DROP POLICY IF EXISTS fawzinet_admin_all_wallet_transactions ON public.collector_wallet_transactions;
 CREATE POLICY fawzinet_admin_all_wallet_transactions ON public.collector_wallet_transactions
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS collector_read_own_wallet ON public.collector_wallet_transactions;
 CREATE POLICY collector_read_own_wallet ON public.collector_wallet_transactions
   FOR SELECT TO authenticated USING (collector_id = public.current_fawzinet_collector_id());
 
 -- Financial/admin tables are never visible to collector accounts.
+DROP POLICY IF EXISTS fawzinet_admin_all_receipts ON public.receipts;
 CREATE POLICY fawzinet_admin_all_receipts ON public.receipts
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS fawzinet_admin_all_invoice_items ON public.invoice_items;
 CREATE POLICY fawzinet_admin_all_invoice_items ON public.invoice_items
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+DROP POLICY IF EXISTS fawzinet_admin_all_expenses ON public.expenses;
 CREATE POLICY fawzinet_admin_all_expenses ON public.expenses
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 
