@@ -64,7 +64,7 @@ async function renderCollectorsAdmin(container){
   const wallet=error?'—':money(balance||0);
   const status=x.is_active===false?'<span class="pill bad">متوقف</span>':'<span class="pill good">فعال</span>';
   const login=x.login_email?esc(x.login_email):'<span class="muted">لم يُنشأ حساب دخول</span>';
-  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions">'+(!x.login_email?'<button onclick="provisionCollectorLogin(\\''+x.id+'\\')">إنشاء حساب دخول</button>':'')+'<button class="secondary" onclick="editRecord(\\'collector\\',\\''+x.id+'\\')">تعديل</button><button onclick="settleCollector(\\''+x.id+'\\')">استلام فلوس</button><button class="danger" onclick="deleteCollector(\\''+x.id+'\\')">إيقاف/حذف</button></div>'];
+  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions">'+(!x.login_email?'<button onclick="provisionCollectorLogin(&quot;'+x.id+'&quot;)">إنشاء حساب دخول</button>':'')+'<button class="secondary" onclick="editRecord(&quot;collector&quot;,&quot;'+x.id+'&quot;)">تعديل</button><button onclick="settleCollector(&quot;'+x.id+'&quot;)">استلام فلوس</button><button class="danger" onclick="deleteCollector(&quot;'+x.id+'&quot;)">إيقاف/حذف</button></div>'];
  }));
  container.innerHTML=toolbar('إضافة جابي','collector')+'<div class="notice">محفظة كل جابي تعرض المقبوضات التي سجّلها ناقص المبالغ التي سلّمها للإدارة.</div><div class="panel">'+table(['اسم الجابي','الهاتف','الحالة','إيميل الدخول','المحفظة','الإجراءات'],rows)+'</div>';
 }
