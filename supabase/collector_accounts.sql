@@ -115,15 +115,14 @@ CREATE POLICY collector_read_assigned_customers ON public.customers
 CREATE OR REPLACE FUNCTION public.prevent_delete_linked_collector()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = public
-AS $$
+AS $function$
 BEGIN
   IF OLD.auth_user_id IS NOT NULL THEN
-    RAISE EXCEPTION 'لا يمكن حذف جابي لديه حساب دخول؛ أوقف الحساب بدلاً من حذفه.';
+    RAISE EXCEPTION 'Cannot delete a collector with a login account; deactivate the account instead.';
   END IF;
   RETURN OLD;
 END;
-$$;
+$function$;
 DROP TRIGGER IF EXISTS protect_linked_collector_delete ON public.collectors;
 CREATE TRIGGER protect_linked_collector_delete
 BEFORE DELETE ON public.collectors
