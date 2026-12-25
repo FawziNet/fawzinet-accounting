@@ -2,7 +2,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL || "https://rkwkbxkqxmzycqprunqd.s
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 const META_ACCESS_TOKEN = process.env.META_WHATSAPP_ACCESS_TOKEN;
 const META_PHONE_NUMBER_ID = process.env.META_WHATSAPP_PHONE_NUMBER_ID;
-const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v23.0";
+const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION;
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -14,10 +14,10 @@ module.exports = async function handler(req, res) {
   const authorization = req.headers.authorization || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) return res.status(401).json({ success: false, error: "جلسة الدخول غير موجودة." });
-  if (!SUPABASE_ANON_KEY || !META_ACCESS_TOKEN || !META_PHONE_NUMBER_ID) {
+  if (!SUPABASE_ANON_KEY || !META_ACCESS_TOKEN || !META_PHONE_NUMBER_ID || !META_GRAPH_VERSION) {
     return res.status(503).json({
       success: false,
-      error: "إعدادات الإرسال غير مكتملة على Vercel: SUPABASE_ANON_KEY وMETA_WHATSAPP_ACCESS_TOKEN وMETA_WHATSAPP_PHONE_NUMBER_ID."
+      error: "إعدادات الإرسال غير مكتملة على Vercel: SUPABASE_ANON_KEY وMETA_WHATSAPP_ACCESS_TOKEN وMETA_WHATSAPP_PHONE_NUMBER_ID وMETA_GRAPH_VERSION."
     });
   }
 
