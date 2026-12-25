@@ -62,27 +62,24 @@ AS $$
   );
 $$;
 
--- Preserve unrelated application policies. Replace only the known legacy
--- unrestricted policy name, then enable RLS without deleting every policy.
+-- Rebuild policies on sensitive tables from a clean slate. PostgreSQL combines
+-- permissive policies with OR, so leaving an old broad policy could bypass isolation.
 DO $$
-DECLARE t text;
+DECLARE p record;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','whatsapp_broadcast_logs']
+  FOR p IN
+    SELECT schemaname, tablename, policyname
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = ANY (ARRAY[
+        'customers','customer_services','services','collectors','invoices',
+        'payments','receipts','invoice_items','expenses',
+        'collector_wallet_transactions','whatsapp_broadcast_logs'
+      ])
   LOOP
-    IF to_regclass('public.' || t) IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-      EXECUTE format('DROP POLICY IF EXISTS fawzinet_admin_only ON public.%I', t);
-    END IF;
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I',
+      p.policyname, p.schemaname, p.tablename);
   END LOOP;
-END $$;
-
-DO $$
-BEGIN
-  IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
-    EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs';
-    EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs';
-    EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
-  END IF;
 END $$;
 
 DROP POLICY IF EXISTS fawzinet_admin_all_customers ON public.customers;
