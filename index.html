@@ -58,10 +58,11 @@ async function renderCollectorsAdmin(container){
   const wallet=error?'—':money(balance||0);
   const status=x.is_active===false?'<span class="pill bad">متوقف</span>':'<span class="pill good">فعال</span>';
   const login=x.login_email?esc(x.login_email):'<span class="muted">لم يُنشأ حساب دخول</span>';
-  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions"><button class="secondary" onclick="editRecord(\\'collector\\',\\''+x.id+'\\')">تعديل</button><button onclick="settleCollector(\\''+x.id+'\\')">استلام فلوس</button><button class="danger" onclick="deleteCollector(\\''+x.id+'\\')">حذف</button></div>'];
+  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions">'+(!x.login_email?'<button onclick="provisionCollectorLogin(\\''+x.id+'\\')">إنشاء حساب دخول</button>':'')+'<button class="secondary" onclick="editRecord(\\'collector\\',\\''+x.id+'\\')">تعديل</button><button onclick="settleCollector(\\''+x.id+'\\')">استلام فلوس</button><button class="danger" onclick="deleteCollector(\\''+x.id+'\\')">إيقاف/حذف</button></div>'];
  }));
  container.innerHTML=toolbar('إضافة جابي','collector')+'<div class="notice">محفظة كل جابي تعرض المقبوضات التي سجّلها ناقص المبالغ التي سلّمها للإدارة.</div><div class="panel">'+table(['اسم الجابي','الهاتف','الحالة','إيميل الدخول','المحفظة','الإجراءات'],rows)+'</div>';
 }
+window.provisionCollectorLogin=async id=>{const {data,error}=await db.functions.invoke('create-collector',{body:{collector_id:id}});if(error){alert('تعذّر إنشاء حساب الدخول: '+error.message);return;}await loadAll();render();alert('بيانات دخول الجابي — احفظها الآن.\\nالبريد: '+data.email+'\\nكلمة المرور: '+data.password+'\\nلن تظهر كلمة المرور مرة ثانية.');};
 window.settleCollector=async id=>{
  const collector=cache.collectors.find(x=>x.id===id);if(!collector)return;
  const amount=Number(prompt('قديش استلمت من '+collector.name+'؟ أدخل المبلغ بالدولار:'));
