@@ -23,6 +23,12 @@ jobs:
           java-version: '21'
       - name: Install dependencies
         run: npm install
+      - name: Generate Android Supabase configuration
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing SUPABASE_PUBLISHABLE_KEY repository secret"; exit 1; }
+          printf 'window.FAWZINET_SUPABASE_KEY = %s;\n' "$(node -e 'process.stdout.write(JSON.stringify(process.env.SUPABASE_PUBLISHABLE_KEY))')" > www/supabase-config.js
       - name: Generate Android project
         run: npx cap add android
       - name: Apply shark mascot as Android launcher icon
