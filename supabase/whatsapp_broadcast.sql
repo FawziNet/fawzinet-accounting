@@ -29,20 +29,10 @@ BEGIN
   DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs;
 
   IF to_regprocedure('public.is_fawzinet_admin()') IS NOT NULL THEN
-    CREATE POLICY fawzinet_admin_all_whatsapp_logs
-      ON public.whatsapp_broadcast_logs
-      FOR ALL TO authenticated
-      USING (public.is_fawzinet_admin())
-      WITH CHECK (public.is_fawzinet_admin());
+    EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
   ELSE
-    CREATE POLICY whatsapp_broadcast_logs_select_own
-      ON public.whatsapp_broadcast_logs
-      FOR SELECT TO authenticated
-      USING (auth.uid() = user_id);
-    CREATE POLICY whatsapp_broadcast_logs_insert_own
-      ON public.whatsapp_broadcast_logs
-      FOR INSERT TO authenticated
-      WITH CHECK (auth.uid() = user_id);
+    EXECUTE 'CREATE POLICY whatsapp_broadcast_logs_select_own ON public.whatsapp_broadcast_logs FOR SELECT TO authenticated USING (auth.uid() = user_id)';
+    EXECUTE 'CREATE POLICY whatsapp_broadcast_logs_insert_own ON public.whatsapp_broadcast_logs FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id)';
   END IF;
 END $$;
 
