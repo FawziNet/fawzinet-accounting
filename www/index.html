@@ -351,7 +351,7 @@ window.renderBroadcastQueue=()=>{
   '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
   esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
-  '<a class="button secondary" target="_blank" rel="noopener" onclick="markBroadcastSent(\''+esc(x.c.id)+'\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<a class="button secondary" target="_blank" rel="noopener" onclick="markBroadcastSent(\''+esc(x.c.id)+',true\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
   ''
  ]);
