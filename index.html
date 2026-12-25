@@ -195,7 +195,8 @@ function customerBroadcastBalance(c){
  const remaining=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
  const partial=invoices.some(v=>Number(v.amount_paid||0)>0&&Number(v.amount_paid||0)<Number(v.total||0));
  const overdue=invoices.some(v=>Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0))>0&&v.due_date&&String(v.due_date).slice(0,10)<dateNow());
- return {remaining,partial,overdue};
+ const subscription=cache.customer_services.filter(v=>v.customer_id===c.id).reduce((n,v)=>n+(Number(v.price)||0),0);
+ return {remaining,partial,overdue,subscription};
 }
 function broadcastPhone(value){
  let p=String(value||'').replace(/\D/g,'').replace(/^00/,'');
@@ -203,8 +204,8 @@ function broadcastPhone(value){
  else if(p.length===8)p='961'+p;
  return p;
 }
-function broadcastMessage(c,balance){
- return 'مرحباً '+(c.name||'')+'، نذكّركم بأن الرصيد المتبقي على اشتراك الإنترنت هو '+money(balance)+'. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.';
+function broadcastMessage(c,balance,subscription){
+ return 'مرحباً '+(c.name||'')+'، قيمة اشتراكك الشهري هي '+money(subscription)+'، والرصيد المتبقي عليك هو '+money(balance)+'. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.';
 }
 function renderBroadcast(container){
  title('WhatsApp Business Broadcast');
@@ -227,7 +228,7 @@ window.previewBroadcast=()=>{
  .filter(x=>!useDays||(Number(x.c.collection_day)>=from&&Number(x.c.collection_day)<=to))
  .filter(x=>!partial||x.b.partial)
  .filter(x=>!overdue||x.b.overdue)
- .map(x=>({...x,phone:broadcastPhone(x.c.phone),message:broadcastMessage(x.c,x.b.remaining)}));
+ .map(x=>({...x,phone:broadcastPhone(x.c.phone),message:broadcastMessage(x.c,x.b.remaining,x.b.subscription)}));
  const noPhone=broadcastPreview.filter(x=>!x.phone).length;
  const rows=broadcastPreview.map((x,i)=>['<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.remaining),x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—','<button class="secondary" onclick="showBroadcastMessage('+i+')">عرض الرسالة</button>']);
  $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>معاينة المستلمين</h3><strong id="bcSelectedCount">'+broadcastPreview.length+' مستلم</strong></div><p class="muted">علّم خانة الاستثناء أمام أي مشترك لا تريد إرسال الرسالة إليه. بلا أرقام صالحة: '+noPhone+'.</p><div style="margin:10px 0"><button id="bcSend" onclick="sendBroadcastNow()" '+(broadcastPreview.length?'':'disabled')+'>إرسال الرسائل المحددة الآن</button></div>'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','المتبقي','دفعة جزئية','متأخر','الرسالة'],rows)+'<div id="bcSendStatus" class="notice" style="margin-top:12px">لم يبدأ الإرسال. راجع القائمة ثم اضغط زر الإرسال.</div></div>';
