@@ -24,9 +24,9 @@ alter table public.whatsapp_broadcast_logs enable row level security;
 
 DO $$
 BEGIN
-  DROP POLICY IF EXISTS whatsapp_broadcast_logs_select_own ON public.whatsapp_broadcast_logs;
-  DROP POLICY IF EXISTS whatsapp_broadcast_logs_insert_own ON public.whatsapp_broadcast_logs;
-  DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs;
+  EXECUTE 'DROP POLICY IF EXISTS whatsapp_broadcast_logs_select_own ON public.whatsapp_broadcast_logs';
+  EXECUTE 'DROP POLICY IF EXISTS whatsapp_broadcast_logs_insert_own ON public.whatsapp_broadcast_logs';
+  EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs';
 
   IF to_regprocedure('public.is_fawzinet_admin()') IS NOT NULL THEN
     EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
