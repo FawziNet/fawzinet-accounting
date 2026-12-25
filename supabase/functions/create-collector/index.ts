@@ -29,8 +29,12 @@ Deno.serve(async (req) => {
 
   // Only the explicitly configured owner account may provision collector logins.
   // A normal authenticated user who is not a collector is NOT an administrator.
-  const ownerEmail = "fkawekji@gmail.com";
-  if ((caller.email || "").trim().toLowerCase() !== ownerEmail) {
+  const adminUserIds = new Set([
+    "f4de7792-3589-4882-a033-3791fd4d7a9d",
+    "56fd8685-73dc-434a-84ac-8897467f558c",
+    "741cff89-66fa-45b7-83a2-b37ada8b38ee",
+  ]);
+  if (!adminUserIds.has(caller.id)) {
     return json({ error: "Only the Fawzinet owner can create collector accounts." }, 403);
   }
 
