@@ -259,48 +259,43 @@ window.previewBroadcast=()=>{
  .filter(x=>single||!partial||x.b.partial)
  .filter(x=>single||!overdue||x.b.overdue)
  .map(x=>({...x,phone:broadcastPhone(x.c.phone),message:broadcastMessage(x.c,x.b.remaining,x.b.subscription)}));
- const noPhone=broadcastPreview.filter(x=>!x.phone).length;
- const rows=broadcastPreview.map((x,i)=>['<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—','<button class="secondary" onclick="showBroadcastMessage('+i+')">عرض الرسالة</button>']);
- $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>معاينة المستلمين</h3><strong id="bcSelectedCount">'+broadcastPreview.length+' مستلم</strong></div><p class="muted">علّم خانة الاستثناء أمام أي مشترك لا تريد إرسال الرسالة إليه. بلا أرقام صالحة: '+noPhone+'.</p><div style="margin:10px 0"><button id="bcSend" onclick="sendBroadcastNow()" '+(broadcastPreview.length?'':'disabled')+'>إرسال الرسائل المحددة الآن</button></div>'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الرسالة'],rows)+'<div id="bcSendStatus" class="notice" style="margin-top:12px">لم يبدأ الإرسال. راجع القائمة ثم اضغط زر الإرسال.</div></div>';
+ renderBroadcastQueue();
+};
+window.renderBroadcastQueue=()=>{
+ const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
+ const remaining=broadcastPreview.filter(x=>!excluded.has(x.c.id));
+ const noPhone=remaining.filter(x=>!x.phone).length;
+ const rows=remaining.map(x=>[
+  '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
+  esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
+  x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
+  '<a class="button secondary" target="_blank" rel="noopener" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
+  '<button onclick="markBroadcastSent(\''+esc(x.c.id)+'\')">تم الإرسال</button>'
+ ]);
+ $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك، أرسل الرسالة بنفسك، ثم ارجع واضغط «تم الإرسال» ليختفي اسمه. غير المرسل يبقى بالقائمة. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
  updateBroadcastExclusions();
 };
 window.updateBroadcastExclusions=()=>{
  const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
- const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id)&&x.phone);
- const count=$('bcSelectedCount');if(count)count.textContent=selected.length+' مستلم محدد';
- const btn=$('bcSend');if(btn)btn.disabled=!selected.length||!broadcastLogReady;
+ const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id));
+ const count=$('bcSelectedCount');if(count)count.textContent=selected.length+' مشترك';
 };
-window.showBroadcastMessage=i=>{
- const x=broadcastPreview[i];if(!x)return;
+window.showBroadcastMessageById=id=>{
+ const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
  $('modalTitle').textContent='معاينة رسالة — '+(x.c.name||'');
  $('modalBody').innerHTML='<div style="white-space:pre-wrap;line-height:1.9">'+esc(x.message)+'</div>';
  $('modalSave').style.display='none';$('modal').classList.remove('hidden');
 };
-window.sendBroadcastNow=async()=>{
- const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
- const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id)&&x.phone);
- if(!broadcastLogReady){alert('فعّل جدول سجل الإرسال في Supabase أولاً قبل الإرسال.');return;}
- if(!selected.length){alert('لا يوجد مستلمون محددون بأرقام صالحة.');return;}
- if(!confirm('تأكيد بدء إرسال '+selected.length+' رسالة يدوياً عبر WhatsApp Business؟'))return;
- const btn=$('bcSend'),status=$('bcSendStatus');btn.disabled=true;
- let sent=0,failed=0,logErrors=0;
- for(let i=0;i<selected.length;i++){
-  const x=selected[i];status.textContent='جارٍ إرسال '+(i+1)+' من '+selected.length+': '+(x.c.name||'');
-  let state='failed',errorText=null,metaId=null;
-  try{
-   const session=(await db.auth.getSession()).data.session;
-   if(!session)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
-   const response=await fetch('/api/whatsapp-broadcast',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify({to:x.phone,text:x.message})});
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok||!payload.success)throw new Error(payload.error||('HTTP '+response.status));
-   state='sent';metaId=payload.message_id||null;sent++;
-  }catch(e){errorText=String(e.message||e);failed++;}
-  const {error:logError}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:state,error_message:errorText,meta_message_id:metaId,sent_at:state==='sent'?new Date().toISOString():null});
-  if(logError){logErrors++;console.error('Broadcast log insert failed',logError);}
-  status.textContent='التقدم '+(i+1)+'/'+selected.length+' — نجح: '+sent+' — فشل: '+failed+(logErrors?' — أخطاء تسجيل: '+logErrors:'');
- }
- status.textContent='انتهت العملية اليدوية. نجاح API: '+sent+'، فشل: '+failed+'، أخطاء حفظ السجل: '+logErrors+'.';
- btn.textContent='انتهى الإرسال';await loadBroadcastHistory();
+window.markBroadcastSent=async id=>{
+ const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
+ if(!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
+ const {error}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:'sent',error_message:null,meta_message_id:null,sent_at:new Date().toISOString()});
+ if(error){alert('لم أستطع حفظ تأكيد الإرسال: '+error.message+' — سيبقى المشترك بالقائمة.');return;}
+ broadcastPreview=broadcastPreview.filter(v=>v.c.id!==id);
+ renderBroadcastQueue();
+ const status=$('bcSendStatus');if(status)status.textContent='تم تسجيل إرسال '+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'.';
+ await loadBroadcastHistory();
 };
 async function loadBroadcastHistory(){
  const host=$('bcHistory');if(!host)return;
