@@ -1,6 +1,22 @@
 -- Collector accounts, strict access control, payment attribution, and wallet ledger.
 -- Run this migration in Supabase SQL Editor before enabling collector logins.
 
+-- Make this script self-contained: create the collector table and assignment
+-- column if the earlier collectors.sql setup has not been applied yet.
+CREATE TABLE IF NOT EXISTS public.collectors (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  phone text,
+  is_active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.customers
+  ADD COLUMN IF NOT EXISTS collector_id uuid
+  REFERENCES public.collectors(id) ON DELETE SET NULL;
+
+ALTER TABLE public.collectors ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE public.collectors
   ADD COLUMN IF NOT EXISTS auth_user_id uuid UNIQUE,
   ADD COLUMN IF NOT EXISTS login_email text UNIQUE;
