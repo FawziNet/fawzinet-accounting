@@ -75,6 +75,7 @@ END $;
 DO $
 BEGIN
   IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs';
     EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
   END IF;
 END $;
@@ -109,18 +110,8 @@ CREATE POLICY collector_read_self ON public.collectors
 
 CREATE POLICY fawzinet_admin_all_customer_services ON public.customer_services
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
-CREATE POLICY collector_read_assigned_customer_services ON public.customer_services
-  FOR SELECT TO authenticated USING (
-    EXISTS (SELECT 1 FROM public.customers c
-      WHERE c.id = customer_services.customer_id
-        AND c.collector_id = public.current_fawzinet_collector_id())
-  );
-
 CREATE POLICY fawzinet_admin_all_services ON public.services
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
-CREATE POLICY collector_read_active_services ON public.services
-  FOR SELECT TO authenticated USING (is_active = true);
-
 CREATE POLICY fawzinet_admin_all_invoices ON public.invoices
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 CREATE POLICY collector_read_assigned_due_invoices ON public.invoices
