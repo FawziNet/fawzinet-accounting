@@ -61,7 +61,7 @@ $;
 DO $$
 DECLARE t text; p record;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','collector_profiles']
+  FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','collector_profiles','whatsapp_broadcast_logs']
   LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
@@ -142,6 +142,8 @@ CREATE POLICY fawzinet_admin_all_receipts ON public.receipts
 CREATE POLICY fawzinet_admin_all_invoice_items ON public.invoice_items
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 CREATE POLICY fawzinet_admin_all_expenses ON public.expenses
+  FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
+CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
 
 CREATE OR REPLACE FUNCTION public.collector_record_payment(
