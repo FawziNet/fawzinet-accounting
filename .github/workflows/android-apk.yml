@@ -25,6 +25,17 @@ jobs:
         run: npm install
       - name: Generate Android project
         run: npx cap add android
+      - name: Apply shark mascot as Android launcher icon
+        run: |
+          node -e "require('sharp')('assets/shark-logo.svg').resize(512,512).png().toFile('/tmp/fawzinet-shark.png')"
+          for spec in 'mdpi 48' 'hdpi 72' 'xhdpi 96' 'xxhdpi 144' 'xxxhdpi 192'; do
+            set -- $spec
+            dir="android/app/src/main/res/mipmap-$1"
+            mkdir -p "$dir"
+            for icon in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
+              npx --no-install sharp-cli -i /tmp/fawzinet-shark.png -o "$dir/$icon" resize "$2" "$2" 2>/dev/null || cp /tmp/fawzinet-shark.png "$dir/$icon"
+            done
+          done
       - name: Build debug APK
         run: npx cap sync android && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
