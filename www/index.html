@@ -88,7 +88,7 @@ async function renderCollectorPortal(){
   const kind=paid>0?'partial':'pending';
   if(page==='pending'&&kind!=='pending')continue;
   if(page==='partial'&&kind!=='partial')continue;
-  rows.push([esc(customer.name||'—'),esc(customer.address||'—'),esc(customer.phone||'—'),esc(inv.invoice_number||'—'),money(total),money(paid),'<b>'+money(remaining)+'</b>','<button onclick="collectorCollect(\\''+inv.id+'\\')">قبض دفعة</button>']);
+  rows.push([esc(customer.name||'—'),esc(customer.address||'—'),esc(customer.phone||'—'),esc(inv.invoice_number||'—'),money(total),money(paid),'<b>'+money(remaining)+'</b>','<button onclick="collectorCollect(&quot;'+inv.id+'&quot;)">قبض دفعة</button>']);
  }
  const {data:balance,error}=await db.rpc('collector_wallet_balance',{p_collector_id:collectorSession.id});
  const {data:walletRows}=await db.from('collector_wallet_transactions').select('*').eq('collector_id',collectorSession.id).order('created_at',{ascending:false}).limit(50);
