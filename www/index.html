@@ -269,7 +269,7 @@ window.openNextBulkReminder=()=>{
 
 
 
-let broadcastPreview=[],broadcastLogReady=false;
+let broadcastPreview=[],broadcastLogReady=false,pendingBroadcastReturnId=null,broadcastWentToBackground=false;
 function customerBroadcastBalance(c){
  const invoices=cache.invoices.filter(v=>v.customer_id===c.id);
  const remaining=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
@@ -349,11 +349,11 @@ window.renderBroadcastQueue=()=>{
   '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
   esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
-  '<a class="button secondary" target="_blank" rel="noopener" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<a class="button secondary" target="_blank" rel="noopener" onclick="prepareBroadcastReturn(\''+esc(x.c.id)+'\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
   '<button onclick="markBroadcastSent(\''+esc(x.c.id)+'\')">تم الإرسال</button>'
  ]);
- $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك، أرسل الرسالة بنفسك، ثم ارجع واضغط «تم الإرسال» ليختفي اسمه. غير المرسل يبقى بالقائمة. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
+ $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك وأرسل الرسالة. عندما ترجع إلى Fawzinet سيختفي اسمه تلقائياً من القائمة، ويبقى باقي المشتركين. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
  updateBroadcastExclusions();
 };
 window.updateBroadcastExclusions=()=>{
@@ -367,15 +367,28 @@ window.showBroadcastMessageById=id=>{
  $('modalBody').innerHTML='<div style="white-space:pre-wrap;line-height:1.9">'+esc(x.message)+'</div>';
  $('modalSave').style.display='none';$('modal').classList.remove('hidden');
 };
-window.markBroadcastSent=async id=>{
+window.prepareBroadcastReturn=id=>{
+  pendingBroadcastReturnId=id;
+  broadcastWentToBackground=false;
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'&&pendingBroadcastReturnId)broadcastWentToBackground=true;
+  if(document.visibilityState==='visible'&&pendingBroadcastReturnId&&broadcastWentToBackground){
+    const id=pendingBroadcastReturnId;
+    pendingBroadcastReturnId=null;
+    broadcastWentToBackground=false;
+    window.markBroadcastSent(id,true);
+  }
+});
+window.markBroadcastSent=async(id,automatic=false)=>{
  const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
- if(!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
+ if(!automatic&&!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
  const {error}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:'sent',error_message:null,meta_message_id:null,sent_at:new Date().toISOString()});
- if(error){alert('لم أستطع حفظ تأكيد الإرسال: '+error.message+' — سيبقى المشترك بالقائمة.');return;}
  broadcastPreview=broadcastPreview.filter(v=>v.c.id!==id);
  renderBroadcastQueue();
- const status=$('bcSendStatus');if(status)status.textContent='تم تسجيل إرسال '+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'.';
- await loadBroadcastHistory();
+ const status=$('bcSendStatus');if(status)status.textContent=(automatic?'رجعت من واتساب وتمت إزالة ':'تم تسجيل إرسال ')+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'.';
+ if(error)alert('اختفى المشترك من القائمة، لكن تعذّر حفظ سجل الإرسال في قاعدة البيانات: '+error.message);
+ else await loadBroadcastHistory();
 };
 async function loadBroadcastHistory(){
  const host=$('bcHistory');if(!host)return;
