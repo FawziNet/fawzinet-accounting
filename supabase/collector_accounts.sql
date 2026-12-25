@@ -27,6 +27,7 @@ LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT auth.uid() IS NOT NULL
+     AND lower(COALESCE(auth.jwt() ->> 'email', '')) = 'fkawekji@gmail.com'
      AND NOT EXISTS (
        SELECT 1 FROM public.collectors c WHERE c.auth_user_id = auth.uid()
      );
@@ -57,24 +58,26 @@ AS $$
   );
 $$;
 
--- Remove the old broad authenticated policies and replace them with role-aware policies.
-DO $$
-DECLARE t text; p record;
+-- Preserve unrelated application policies. Replace only the known legacy
+-- unrestricted policy name, then enable RLS without deleting every policy.
+DO $
+DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['customers','customer_services','services','collectors','invoices','payments','receipts','invoice_items','expenses','collector_wallet_transactions','whatsapp_broadcast_logs']
   LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-      FOR p IN SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename=t
-      LOOP
-        EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', p.policyname, t);
-      END LOOP;
+      EXECUTE format('DROP POLICY IF EXISTS fawzinet_admin_only ON public.%I', t);
     END IF;
   END LOOP;
+END $;
+
+DO $
+BEGIN
   IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
     EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
   END IF;
-END $$;
+END $;
 
 CREATE POLICY fawzinet_admin_all_customers ON public.customers
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
