@@ -27,15 +27,20 @@ jobs:
         run: npx cap add android
       - name: Apply shark mascot as Android launcher icon
         run: |
-          node -e "require('sharp')('assets/shark-logo.svg').resize(512,512).png().toFile('/tmp/fawzinet-shark.png')"
-          for spec in 'mdpi 48' 'hdpi 72' 'xhdpi 96' 'xxhdpi 144' 'xxxhdpi 192'; do
-            set -- $spec
-            dir="android/app/src/main/res/mipmap-$1"
-            mkdir -p "$dir"
-            for icon in ic_launcher.png ic_launcher_round.png ic_launcher_foreground.png; do
-              npx --no-install sharp-cli -i /tmp/fawzinet-shark.png -o "$dir/$icon" resize "$2" "$2" 2>/dev/null || cp /tmp/fawzinet-shark.png "$dir/$icon"
-            done
-          done
+          node <<'NODE'
+          const sharp = require('sharp');
+          const path = require('path');
+          const sizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+          (async () => {
+            for (const [density, size] of Object.entries(sizes)) {
+              const dir = path.join('android/app/src/main/res', 'mipmap-' + density);
+              require('fs').mkdirSync(dir, { recursive: true });
+              for (const name of ['ic_launcher.png', 'ic_launcher_round.png', 'ic_launcher_foreground.png']) {
+                await sharp('assets/shark-logo.svg').resize(size, size, { fit: 'contain', background: { r: 12, g: 18, b: 32, alpha: 1 } }).png().toFile(path.join(dir, name));
+              }
+            }
+          })().catch(err => { console.error(err); process.exit(1); });
+          NODE
       - name: Build debug APK
         run: npx cap sync android && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
