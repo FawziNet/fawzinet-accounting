@@ -189,7 +189,7 @@ window.openNextBulkReminder=()=>{
 
 
 
-let broadcastPreview=[];
+let broadcastPreview=[],broadcastLogReady=false;
 function customerBroadcastBalance(c){
  const invoices=cache.invoices.filter(v=>v.customer_id===c.id);
  const remaining=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
@@ -237,7 +237,7 @@ window.updateBroadcastExclusions=()=>{
  const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
  const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id)&&x.phone);
  const count=$('bcSelectedCount');if(count)count.textContent=selected.length+' مستلم محدد';
- const btn=$('bcSend');if(btn)btn.disabled=!selected.length;
+ const btn=$('bcSend');if(btn)btn.disabled=!selected.length||!broadcastLogReady;
 };
 window.showBroadcastMessage=i=>{
  const x=broadcastPreview[i];if(!x)return;
@@ -248,7 +248,7 @@ window.showBroadcastMessage=i=>{
 window.sendBroadcastNow=async()=>{
  const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
  const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id)&&x.phone);
- if(!selected.length){alert('لا يوجد مستلمون محددون بأرقام صالحة.');return;}
+ if(!broadcastLogReady){alert('فعّل جدول سجل الإرسال في Supabase أولاً قبل الإرسال.');return;}\n if(!selected.length){alert('لا يوجد مستلمون محددون بأرقام صالحة.');return;}
  if(!confirm('تأكيد بدء إرسال '+selected.length+' رسالة يدوياً عبر WhatsApp Business؟'))return;
  const btn=$('bcSend'),status=$('bcSendStatus');btn.disabled=true;
  let sent=0,failed=0,logErrors=0;
