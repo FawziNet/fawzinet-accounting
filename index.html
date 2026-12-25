@@ -85,9 +85,11 @@ async function renderCollectorPortal(){
   rows.push([esc(customer.name||'—'),esc(customer.address||'—'),esc(customer.phone||'—'),esc(inv.invoice_number||'—'),money(total),money(paid),'<b>'+money(remaining)+'</b>','<button onclick="collectorCollect(\\''+inv.id+'\\')">قبض دفعة</button>']);
  }
  const {data:balance,error}=await db.rpc('collector_wallet_balance',{p_collector_id:collectorSession.id});
+ const {data:walletRows}=await db.from('collector_wallet_transactions').select('*').eq('collector_id',collectorSession.id).order('created_at',{ascending:false}).limit(50);
  const wallet=error?'تعذّر تحميل المحفظة':money(balance||0);
+ const walletHistory=(walletRows||[]).map(x=>[esc(x.transaction_type==='collection'?'قبض من زبون':x.transaction_type==='settlement'?'تسليم للإدارة':'تسوية'),(Number(x.amount)>0?'+':'')+money(x.amount),esc(String(x.created_at||'').slice(0,16).replace('T',' ')),esc(x.notes||'—')]);
  title(page==='partial'?'المشتركون — مدفوع جزئياً':'المشتركون — Pending');
- $('content').innerHTML='<div class="cards">'+card('محفظتي الحالية',wallet,'green')+card('عدد الفواتير الظاهرة',rows.length)+'</div><div class="panel"><h3>'+(page==='partial'?'المشتركون الذين دفعوا جزءاً من الفاتورة':'المشتركون الذين لم يدفعوا أي مبلغ')+'</h3>'+table(['اسم الزبون','العنوان','رقم الهاتف','رقم الفاتورة','قيمة الفاتورة','المدفوع','المتبقي','الإجراء'],rows)+'</div>';
+ $('content').innerHTML='<div class="cards">'+card('محفظتي الحالية',wallet,'green')+card('عدد الفواتير الظاهرة',rows.length)+'</div><div class="panel"><h3>'+(page==='partial'?'المشتركون الذين دفعوا جزءاً من الفاتورة':'المشتركون الذين لم يدفعوا أي مبلغ')+'</h3>'+table(['اسم الزبون','العنوان','رقم الهاتف','رقم الفاتورة','قيمة الفاتورة','المدفوع','المتبقي','الإجراء'],rows)+'</div><div class="panel" style="margin-top:14px"><h3>حركة محفظتي — آخر 50 حركة</h3>'+table(['الحركة','المبلغ','التاريخ','ملاحظة'],walletHistory)+'</div>';
 }
 window.collectorCollect=async invoiceId=>{
  const invoice=cache.invoices.find(x=>x.id===invoiceId);if(!invoice)return;
