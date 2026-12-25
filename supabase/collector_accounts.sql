@@ -45,7 +45,7 @@ CREATE OR REPLACE FUNCTION public.collector_can_view_customer(p_customer_id uuid
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.customers c
     WHERE c.id = p_customer_id
@@ -55,7 +55,7 @@ AS $
         WHERE i.customer_id = c.id AND COALESCE(i.amount_paid,0) < COALESCE(i.total,0)
       )
   );
-$;
+$$;
 
 -- Remove the old broad authenticated policies and replace them with role-aware policies.
 DO $$
@@ -74,7 +74,7 @@ BEGIN
   IF to_regclass('public.whatsapp_broadcast_logs') IS NOT NULL THEN
     EXECUTE 'CREATE POLICY fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin())';
   END IF;
-END $;
+END $$;
 
 CREATE POLICY fawzinet_admin_all_customers ON public.customers
   FOR ALL TO authenticated USING (public.is_fawzinet_admin()) WITH CHECK (public.is_fawzinet_admin());
@@ -86,14 +86,14 @@ CREATE OR REPLACE FUNCTION public.prevent_delete_linked_collector()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
-AS $
+AS $$
 BEGIN
   IF OLD.auth_user_id IS NOT NULL THEN
     RAISE EXCEPTION 'لا يمكن حذف جابي لديه حساب دخول؛ أوقف الحساب بدلاً من حذفه.';
   END IF;
   RETURN OLD;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS protect_linked_collector_delete ON public.collectors;
 CREATE TRIGGER protect_linked_collector_delete
 BEFORE DELETE ON public.collectors
