@@ -22,19 +22,29 @@ create index if not exists whatsapp_broadcast_logs_customer_id_idx
 
 alter table public.whatsapp_broadcast_logs enable row level security;
 
-drop policy if exists whatsapp_broadcast_logs_select_own
-  on public.whatsapp_broadcast_logs;
-create policy whatsapp_broadcast_logs_select_own
-  on public.whatsapp_broadcast_logs
-  for select to authenticated
-  using (auth.uid() = user_id);
+DO $$
+BEGIN
+  DROP POLICY IF EXISTS whatsapp_broadcast_logs_select_own ON public.whatsapp_broadcast_logs;
+  DROP POLICY IF EXISTS whatsapp_broadcast_logs_insert_own ON public.whatsapp_broadcast_logs;
+  DROP POLICY IF EXISTS fawzinet_admin_all_whatsapp_logs ON public.whatsapp_broadcast_logs;
 
-drop policy if exists whatsapp_broadcast_logs_insert_own
-  on public.whatsapp_broadcast_logs;
-create policy whatsapp_broadcast_logs_insert_own
-  on public.whatsapp_broadcast_logs
-  for insert to authenticated
-  with check (auth.uid() = user_id);
+  IF to_regprocedure('public.is_fawzinet_admin()') IS NOT NULL THEN
+    CREATE POLICY fawzinet_admin_all_whatsapp_logs
+      ON public.whatsapp_broadcast_logs
+      FOR ALL TO authenticated
+      USING (public.is_fawzinet_admin())
+      WITH CHECK (public.is_fawzinet_admin());
+  ELSE
+    CREATE POLICY whatsapp_broadcast_logs_select_own
+      ON public.whatsapp_broadcast_logs
+      FOR SELECT TO authenticated
+      USING (auth.uid() = user_id);
+    CREATE POLICY whatsapp_broadcast_logs_insert_own
+      ON public.whatsapp_broadcast_logs
+      FOR INSERT TO authenticated
+      WITH CHECK (auth.uid() = user_id);
+  END IF;
+END $$;
 
 comment on table public.whatsapp_broadcast_logs is
   'Per-recipient manual WhatsApp Business broadcast attempts and Meta API outcomes.';
