@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FAWZINET ACCOUNTING</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#0c1220;--panel:#151f31;--panel2:#1b2940;--red:#b51f3b;--red2:#e13b55;--text:#f4f6fb;--muted:#9aa8bd;--line:#2b3950;--green:#24b47e;--yellow:#e5ae45}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Tahoma,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--red);color:#fff;font-weight:700}button.secondary{background:#2a3952}button.danger{background:#8d2438}button:disabled{opacity:.5;cursor:not-allowed}.hidden{display:none!important}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#111a2a;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}header h1{font-size:18px;margin:0}header small{color:var(--muted)}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 58px)}aside{background:#101929;border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:7px}aside button{background:transparent;text-align:right;color:#bdc8d8}aside button.active,aside button:hover{background:#2a1d2a;color:#fff;border-right:3px solid var(--red2)}main{padding:20px;min-width:0}.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.topline h2{margin:0;font-size:22px}.filters{display:flex;gap:8px;flex-wrap:wrap}.filters input,.filters select{max-width:180px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}.card span{color:var(--muted);font-size:13px}.card strong{display:block;font-size:25px;margin-top:9px}.card.red{border-top:3px solid var(--red2)}.card.green{border-top:3px solid var(--green)}
+.panel{overflow:hidden}.panel h3{margin:0 0 14px;font-size:16px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:right;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:#aebbd0;background:#19263a;position:sticky;top:0}td .actions{display:flex;gap:5px}td button{padding:6px 9px;font-size:12px}.muted{color:var(--muted)}.pill{padding:4px 8px;border-radius:20px;background:#263750;font-size:12px}.pill.good{background:#123e35;color:#80e2bc}.pill.bad{background:#4a202d;color:#ff9caf}
+input,select,textarea{background:#0e1727;border:1px solid #34445e;color:#fff;border-radius:9px;padding:10px;width:100%;outline:none}input:focus,select:focus,textarea:focus{border-color:var(--red2)}label{display:block;color:#b7c3d5;font-size:13px;margin:10px 0 6px}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:10}.modal.hidden{display:none!important}.modalbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(600px,100%);max-height:90vh;overflow:auto}.modalbox h3{margin-top:0}.modalfoot{display:flex;gap:8px;justify-content:flex-start;margin-top:18px}.notice{padding:12px;border-radius:10px;background:#342a18;color:#f2d08a;margin-bottom:14px}.login{min-height:100vh;display:grid;place-items:center;padding:18px}.loginbox{width:min(420px,100%);background:var(--panel);padding:24px;border:1px solid var(--line);border-radius:18px}.loginbox h1{margin:0 0 6px}.loginbox p{color:var(--muted);font-size:13px}.empty{text-align:center;color:var(--muted);padding:30px}
+@media(max-width:800px){.shell{grid-template-columns:1fr}aside{position:sticky;top:57px;z-index:4;flex-direction:row;overflow:auto;border-left:0;border-bottom:1px solid var(--line);padding:7px}aside button{white-space:nowrap;padding:9px 12px}main{padding:13px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card strong{font-size:21px}}
+@media(max-width:460px){.cards{grid-template-columns:1fr 1fr;gap:8px}.card{padding:12px}.card strong{font-size:18px}.formgrid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<div id="login" class="login hidden"><div class="loginbox"><h1>FAWZINET</h1><p>نظام إدارة الحسابات والاشتراكات</p><div id="configNote" class="notice hidden">لأول تشغيل، أدخل مفتاح Supabase Publishable Key. هذا مفتاح عام مخصص للواجهة، وليس Service Role Secret.</div><div id="keyArea" class="hidden"><label>Supabase Publishable Key</label><input id="pubkey" placeholder="sb_publishable_..."><button id="saveKey" style="width:100%;margin-top:10px">حفظ المفتاح والمتابعة</button></div><div id="authArea"><label>البريد الإلكتروني</label><input id="email" type="email" autocomplete="username"><label>كلمة المرور</label><input id="password" type="password" autocomplete="current-password"><button id="signIn" style="width:100%;margin-top:15px">تسجيل الدخول</button><p id="loginMsg"></p><button class="secondary" id="changeKey" type="button" style="width:100%;margin-top:10px">تغيير مفتاح Supabase</button></div></div></div>
+<div id="app" class="hidden"><header><div><h1>FAWZINET ACCOUNTING</h1><small>إدارة الاشتراكات والفواتير والتحصيل</small></div><div><button class="secondary" id="logout">خروج</button></div></header><div class="shell"><aside id="nav"><button class="active" data-page="dashboard">لوحة التحكم</button><button data-page="customers">المشتركين</button><button data-page="pending">Pending</button><button data-page="partial">Partial</button><button data-page="archive">الأرشيف</button><button data-page="reminders">التذكيرات والقوالب</button><button data-page="whatsapp-broadcast">WhatsApp Broadcast</button><button data-page="services">الخدمات</button><button data-page="collectors">الجباة</button><button data-page="invoices">الفواتير</button><button data-page="payments">التحصيل والإيصالات</button><button data-page="expenses">المصاريف</button></aside><main><div class="topline"><h2 id="pageTitle">لوحة التحكم</h2><div class="filters"><input type="date" id="fromDate"><input type="date" id="toDate"><button class="secondary" id="applyDates">تطبيق</button><button class="secondary" id="thisMonth">هذا الشهر</button></div></div><div id="content"></div></main></div></div>
+<div id="modal" class="modal hidden"><div class="modalbox"><h3 id="modalTitle"></h3><div id="modalBody"></div><div class="modalfoot"><button id="modalSave">حفظ</button><button class="secondary" id="modalClose">إلغاء</button></div></div></div>
+<script>
+const SUPABASE_URL='https://rkwkbxkqxmzycqprunqd.supabase.co';
+let db=null,user=null,collectorSession=null,page='dashboard',activeCustomerId=null,customerSearch='',range={from:'',to:''},cache={customers:[],customer_services:[],services:[],collectors:[],invoices:[],payments:[],expenses:[]},saveHandler=null;
+const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' $', dateNow=()=>new Date().toISOString().slice(0,10);
+function initClient(key){db=window.supabase.createClient(SUPABASE_URL,key);}
+function showLogin(config=false){$('app').classList.add('hidden');$('login').classList.remove('hidden');$('keyArea').classList.toggle('hidden',!config);$('configNote').classList.toggle('hidden',!config);$('authArea').classList.toggle('hidden',config);}
+function message(t){$('loginMsg').textContent=t;}
+async function start(){const key=localStorage.getItem('fawzinet_public_key');if(!key){showLogin(true);return;}initClient(key);$('login').classList.remove('hidden');$('authArea').classList.remove('hidden');$('keyArea').classList.add('hidden');$('configNote').classList.add('hidden');const {data:{session}}=await db.auth.getSession();if(session){user=session.user;await enterApp();}else showLogin(false);}
+$('changeKey').onclick=()=>showLogin(true);
+$('saveKey').onclick=()=>{const k=$('pubkey').value.trim();if(!k.startsWith('sb_publishable_')){message('تأكد من المفتاح؛ يجب أن يبدأ بـ sb_publishable_');return;}localStorage.setItem('fawzinet_public_key',k);initClient(k);showLogin(false);};
+$('signIn').onclick=async()=>{message('جارٍ تسجيل الدخول...');const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){message(error.message);return;}user=data.user;await enterApp();};
+$('logout').onclick=async()=>{await db.auth.signOut();location.reload();};
+async function enterApp(){const {data:collector}=await db.from('collectors').select('id,name,is_active,login_email').eq('auth_user_id',user.id).maybeSingle();collectorSession=collector||null;$('login').classList.add('hidden');$('app').classList.remove('hidden');if(collectorSession){page='pending';$('pageTitle').textContent='الجباية';$('fromDate').parentElement.style.display='none';$('nav').innerHTML='<button class="active" data-page="pending">Pending</button><button data-page="partial">مدفوع جزئياً</button>';document.querySelector('header small').textContent='حساب الجابي — '+(collectorSession.name||'');}await loadAll();render();}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b)return;page=b.dataset.page;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));render();});
+$('applyDates').onclick=()=>{range={from:$('fromDate').value,to:$('toDate').value};render();};
+$('thisMonth').onclick=()=>{const d=new Date();range={from:new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10),to:dateNow()};$('fromDate').value=range.from;$('toDate').value=range.to;render();};
+async function loadAll(){const names=collectorSession?['customers','invoices','payments']:['customers','customer_services','services','collectors','invoices','payments','expenses'];for(const n of names){const q=db.from(n).select('*');const ordered=['expenses','invoices','payments','customers','services','collectors'].includes(n)?q.order(n==='expenses'?'expense_date':n==='invoices'?'invoice_date':n==='payments'?'payment_date':'created_at',{ascending:false}):q;const {data,error}=await ordered.limit(1000);if(error){console.error(n,error);continue;}cache[n]=data||[];}}
+function within(d){if(!d)return true;const x=String(d).slice(0,10);return(!range.from||x>=range.from)&&(!range.to||x<=range.to);}
+function sum(a,k){return a.reduce((s,x)=>s+(Number(x[k])||0),0);}
+function title(t){$('pageTitle').textContent=t;}
+function render(){if(!db)return;const c=$('content');if(collectorSession){renderCollectorPortal();return;}if(page==='dashboard'){title('لوحة التحكم');const inv=cache.invoices.filter(x=>within(x.invoice_date)),pay=cache.payments.filter(x=>within(x.payment_date)),exp=cache.expenses.filter(x=>within(x.expense_date));const total=sum(inv,'total'),collected=sum(pay,'amount'),due=cache.invoices.reduce((s,x)=>s+Math.max(0,(Number(x.total)||0)-(Number(x.amount_paid)||0)),0);c.innerHTML='<div class="cards">'+card('إجمالي الفواتير',money(total),'red')+card('إجمالي التحصيل',money(collected),'green')+card('المبالغ المستحقة',money(due),'red')+card('عدد المشتركين',cache.customers.filter(x=>x.is_active!==false).length)+card('عدد الفواتير',inv.length)+card('عدد إيصالات التحصيل',pay.length)+card('المصاريف ضمن الفترة',money(sum(exp,'amount')))+card('الخدمات الفعّالة',cache.services.filter(x=>x.is_active).length)+'</div><div class="panel"><h3>آخر الفواتير</h3>'+table(['رقم الفاتورة','التاريخ','المشترك','الإجمالي','المدفوع','الحالة'],cache.invoices.slice(0,8).map(x=>[esc(x.invoice_number),esc(x.invoice_date),esc(customerName(x.customer_id)),money(x.total),money(x.amount_paid),status(x.status)]))+'</div>';return;}
+if(page==='customers'){title('المشتركين');const active=cache.customers.filter(x=>x.is_active!==false);const term=customerSearch.toLocaleLowerCase('ar');const filtered=active.filter((x,i)=>!term||[x.name,x.phone,x.id,String(i+1)].some(v=>String(v||'').toLocaleLowerCase('ar').includes(term)));const rows=filtered.map(x=>{const i=active.indexOf(x);const sv=cache.customer_services.filter(s=>s.customer_id===x.id);const service=sv.map(s=>s.service_name||'').filter(Boolean).join(' + ')||'—';const current=sv.reduce((n,s)=>n+(Number(s.price)||0),0);const fee=sv.reduce((n,s)=>{const base=cache.services.find(v=>v.id===s.service_id);return n+(base?Number(base.price)||0:0);},0);const extraPrice=name=>{const found=sv.find(z=>(z.service_name||'').toLowerCase()===name.toLowerCase());return found?money(found.price):'—';};const inv=cache.invoices.filter(v=>v.customer_id===x.id);const balance=inv.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);const last=cache.payments.filter(p=>cache.invoices.some(v=>v.id===p.invoice_id&&v.customer_id===x.id)).sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||'')))[0];return ['<span>'+(i+1)+'</span>','<button class="secondary" onclick="editRecord(\'customer\',\''+x.id+'\')">تعديل</button>','<a href="#" onclick="customerDetails(\''+x.id+'\');return false;" style="color:inherit;font-weight:bold">'+esc(x.name)+'</a>',esc(service),money(current),x.is_active?'<span class="pill good">فعال</span>':'<span class="pill bad">موقوف</span>','—',esc(x.collection_day||'—'),'—',money(fee),money(balance),esc(x.phone||'—'),'—','—',esc(x.address||'—'),esc(x.notes||'—'),esc(last?String(last.payment_date||'').slice(0,10):'—'),last?money(last.amount):'—',extraPrice('Fiber'),extraPrice('IPTV'),extraPrice('Cablevision Plus'),actionButtons('customer',x.id)];});const heads=['#','تعديل','المشترك','الخدمة','الحالي','الحالة','اليوزر','يوم التحصيل','تاريخ الانتهاء','الرسم','الرصيد','الجوال','الهاتف','الفئة','العنوان','ملاحظاتي','تاريخ آخر جباية','قيمة آخر جباية','Fiber','IPTV','Cablevision Plus','إجراءات'];c.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button onclick="openForm(\'customer\')">إضافة مشترك</button><input id="customerSearchInput" placeholder="ابحث باسم المشترك أو رقم الزبون" value="'+esc(customerSearch)+'" style="max-width:260px"><button class="secondary" onclick="searchCustomers()">بحث</button><button class="secondary" onclick="clearCustomerSearch()">مسح</button><button class="secondary" onclick="showDuplicateReport()">فحص التكرار</button><button class="secondary" onclick="exportCustomersExcel()">Export Excel — تصدير المشتركين</button><button class="secondary" onclick="document.getElementById(\'customersExcelFile\').click()">Import Excel — استيراد المشتركين</button><input id="customersExcelFile" type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importCustomersExcel(this)"></div><div class="notice">ترتيب الأعمدة من اليمين إلى اليسار. الحقول غير المتوفرة حالياً في قاعدة البيانات تظهر بشرطة (—).</div><div class="panel"><div class="tablewrap"><table dir="rtl" style="min-width:1900px"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,idx)=>{const cst=filtered[idx];const customerInvoices=cache.invoices.filter(v=>v.customer_id===cst.id);const due=customerInvoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);const partial=customerInvoices.some(v=>Number(v.amount_paid||0)>0&&Number(v.amount_paid||0)<Number(v.total||0));const rowColor=due<=0?'#ffffff':partial?'#f28c28':'#087fe8';const rowText=due<=0?'#172033':'#ffffff';return '<tr style="background:'+rowColor+';color:'+rowText+';font-weight:'+(due>0?'700':'400')+'">'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>';}).join('')+'</tbody></table></div></div>';return;}
+if(page==='customer-detail'){renderCustomerProfile();return;}
+if(page==='pending'||page==='partial'){const isPartial=page==='partial';title(isPartial?'المشتركون — Partial':'المشتركون — Pending');const grouped=new Map();cache.invoices.filter(v=>within(v.invoice_date)).forEach(v=>{const total=Number(v.total)||0,paid=Number(v.amount_paid)||0,remaining=Math.max(0,total-paid);const kind=paid<=0&&remaining>0?'pending':paid>0&&remaining>0?'partial':null;if(kind!==(isPartial?'partial':'pending'))return;const customer=cache.customers.find(c=>c.id===v.customer_id);if(!customer)return;const row=grouped.get(customer.id)||{customer,invoices:[],total:0,paid:0,remaining:0};row.invoices.push(v);row.total+=total;row.paid+=paid;row.remaining+=remaining;grouped.set(customer.id,row);});const rows=[...grouped.values()].sort((a,b)=>b.remaining-a.remaining).map(g=>['<a href="#" onclick="customerDetails(\''+g.customer.id+'\');return false;" style="color:#fff;font-weight:bold">'+esc(g.customer.name)+'</a>',esc(g.customer.phone||'—'),g.invoices.length,money(g.total),money(g.paid),'<strong style="color:#ff9caf">'+money(g.remaining)+'</strong>','<button class="secondary" onclick="customerDetails(\''+g.customer.id+'\')">الملف</button>']);const totalRemaining=[...grouped.values()].reduce((n,g)=>n+g.remaining,0);c.innerHTML='<div class="cards">'+card('عدد المشتركين',grouped.size,isPartial?'':'red')+card('إجمالي المتبقي',money(totalRemaining),'red')+card('عدد الفواتير',rows.reduce((n,g)=>n+Number(g[2]),0))+'</div><div class="panel"><h3>'+(isPartial?'المشتركون الذين دفعوا جزءاً من الفاتورة':'المشتركون الذين لم يدفعوا أي مبلغ')+'</h3>'+table(['اسم المشترك','الهاتف','عدد الفواتير','الإجمالي','المدفوع','المتبقي عليهم',''],rows)+'</div>';return;}
+if(page==='archive'){title('أرشيف المشتركين');const archived=cache.customers.filter(x=>x.is_active===false);c.innerHTML='<div class="panel">'+table(['الاسم','الهاتف','العنوان','يوم التحصيل','الحالة',''],archived.map(x=>[esc(x.name),esc(x.phone),esc(x.address),esc(x.collection_day||'—'),(String(x.notes||'').split('\n').filter(v=>v.includes('[إنهاء الخدمة]')||v.includes('[إيقاف الخدمة]')).pop()||'').includes('[إنهاء الخدمة]')?'<span class="pill bad">منتهية</span>':'<span class="pill bad">موقوف</span>','<div class="actions"><button class="secondary" onclick="customerDetails(\''+x.id+'\')">الملف</button><button onclick="reactivateCustomer(\''+x.id+'\')">إعادة تفعيل</button></div>']))+'</div>';return;}
+if(page==='reminders'){renderReminders(c);return;}if(page==='whatsapp-broadcast'){renderBroadcast(c);return;}
+if(page==='collectors'){renderCollectorsAdmin(c);return;}if(page==='services'){title('الخدمات');c.innerHTML=toolbar('إضافة خدمة','service')+'<div class="panel">'+table(['الخدمة','السعر','الحالة',''],cache.services.map(x=>[esc(x.name),money(x.price),x.is_active?'فعالة':'متوقفة',actionButtons('service',x.id)]))+'</div>';return;}
+if(page==='invoices'){title('الفواتير');c.innerHTML='<div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap"><button onclick="openForm(\'invoice\')">إنشاء فاتورة</button><button class="secondary" onclick="openBulkInvoiceModal()">Generate Invoices — إنشاء جماعي</button><button class="danger" onclick="reviewDuplicateCharges()">مراجعة الشحنات المكررة</button><button class="danger" onclick="resetBilling()">تصفير حركات الشحن القديمة</button></div>'+'<div class="panel">'+table(['رقم الفاتورة','التاريخ','المشترك','الإجمالي','المدفوع','المتبقي','الحالة'],cache.invoices.filter(x=>within(x.invoice_date)).map(x=>[esc(x.invoice_number),esc(x.invoice_date),esc(customerName(x.customer_id)),money(x.total),money(x.amount_paid),money(Number(x.total)-Number(x.amount_paid)),status(x.status)]))+'</div>';return;}
+if(page==='payments'){title('التحصيل والإيصالات');c.innerHTML=toolbar('تسجيل دفعة','payment')+'<div class="panel">'+table(['رقم الإيصال','التاريخ','الفاتورة','المبلغ','الطريقة','ملاحظات'],cache.payments.filter(x=>within(x.payment_date)).map(x=>[esc(x.receipt_number),esc(String(x.payment_date||'').slice(0,10)),esc(invoiceNo(x.invoice_id)),money(x.amount),esc(x.method),esc(x.notes)]))+'</div>';return;}
+if(page==='expenses'){title('المصاريف');c.innerHTML=toolbar('إضافة مصروف','expense')+'<div class="panel">'+table(['الوصف','التاريخ','المبلغ'],cache.expenses.filter(x=>within(x.expense_date)).map(x=>[esc(x.description),esc(x.expense_date),money(x.amount)]))+'</div>';}}
+
+async function renderCollectorsAdmin(container){
+ title('الجباة');
+ const rows=await Promise.all(cache.collectors.map(async x=>{
+  const {data:balance,error}=await db.rpc('collector_wallet_balance',{p_collector_id:x.id});
+  const wallet=error?'—':money(balance||0);
+  const status=x.is_active===false?'<span class="pill bad">متوقف</span>':'<span class="pill good">فعال</span>';
+  const login=x.login_email?esc(x.login_email):'<span class="muted">لم يُنشأ حساب دخول</span>';
+  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions">'+(!x.login_email?'<button onclick="provisionCollectorLogin(\\''+x.id+'\\')">إنشاء حساب دخول</button>':'')+'<button class="secondary" onclick="editRecord(\\'collector\\',\\''+x.id+'\\')">تعديل</button><button onclick="settleCollector(\\''+x.id+'\\')">استلام فلوس</button><button class="danger" onclick="deleteCollector(\\''+x.id+'\\')">إيقاف/حذف</button></div>'];
+ }));
+ container.innerHTML=toolbar('إضافة جابي','collector')+'<div class="notice">محفظة كل جابي تعرض المقبوضات التي سجّلها ناقص المبالغ التي سلّمها للإدارة.</div><div class="panel">'+table(['اسم الجابي','الهاتف','الحالة','إيميل الدخول','المحفظة','الإجراءات'],rows)+'</div>';
+}
+window.provisionCollectorLogin=async id=>{const {data,error}=await db.functions.invoke('create-collector',{body:{collector_id:id}});if(error){alert('تعذّر إنشاء حساب الدخول: '+error.message);return;}await loadAll();render();alert('بيانات دخول الجابي — احفظها الآن.\\nالبريد: '+data.email+'\\nكلمة المرور: '+data.password+'\\nلن تظهر كلمة المرور مرة ثانية.');};
+window.settleCollector=async id=>{
+ const collector=cache.collectors.find(x=>x.id===id);if(!collector)return;
+ const amount=Number(prompt('قديش استلمت من '+collector.name+'؟ أدخل المبلغ بالدولار:'));
+ if(!Number.isFinite(amount)||amount<=0)return;
+ const notes=prompt('ملاحظة (اختياري):')||'تسليم المبلغ للإدارة';
+ const {data,error}=await db.rpc('admin_settle_collector',{p_collector_id:id,p_amount:amount,p_notes:notes});
+ if(error){alert('تعذّر تسجيل الاستلام: '+error.message);return;}
+ await loadAll();render();alert('تم تسجيل استلام '+money(amount)+' من '+collector.name+'. الرصيد المتبقي: '+money(data?.balance||0));
+};
+async function renderCollectorPortal(){
+ if(!collectorSession.is_active){title('الحساب موقوف');$('content').innerHTML='<div class="notice">هذا الحساب موقوف حالياً. راجع الإدارة لإعادة تفعيله.</div>';return;}
+ const rows=[];
+ for(const inv of cache.invoices){
+  const customer=cache.customers.find(x=>x.id===inv.customer_id);if(!customer)continue;
+  const total=Number(inv.total)||0,paid=Number(inv.amount_paid)||0,remaining=Math.max(0,total-paid);
+  if(remaining<=0)continue;
+  const kind=paid>0?'partial':'pending';
+  if(page==='pending'&&kind!=='pending')continue;
+  if(page==='partial'&&kind!=='partial')continue;
+  rows.push([esc(customer.name||'—'),esc(customer.address||'—'),esc(customer.phone||'—'),esc(inv.invoice_number||'—'),money(total),money(paid),'<b>'+money(remaining)+'</b>','<button onclick="collectorCollect(\\''+inv.id+'\\')">قبض دفعة</button>']);
+ }
+ const {data:balance,error}=await db.rpc('collector_wallet_balance',{p_collector_id:collectorSession.id});
+ const {data:walletRows}=await db.from('collector_wallet_transactions').select('*').eq('collector_id',collectorSession.id).order('created_at',{ascending:false}).limit(50);
+ const wallet=error?'تعذّر تحميل المحفظة':money(balance||0);
+ const walletHistory=(walletRows||[]).map(x=>[esc(x.transaction_type==='collection'?'قبض من زبون':x.transaction_type==='settlement'?'تسليم للإدارة':'تسوية'),(Number(x.amount)>0?'+':'')+money(x.amount),esc(String(x.created_at||'').slice(0,16).replace('T',' ')),esc(x.notes||'—')]);
+ title(page==='partial'?'المشتركون — مدفوع جزئياً':'المشتركون — Pending');
+ $('content').innerHTML='<div class="cards">'+card('محفظتي الحالية',wallet,'green')+card('عدد الفواتير الظاهرة',rows.length)+'</div><div class="panel"><h3>'+(page==='partial'?'المشتركون الذين دفعوا جزءاً من الفاتورة':'المشتركون الذين لم يدفعوا أي مبلغ')+'</h3>'+table(['اسم الزبون','العنوان','رقم الهاتف','رقم الفاتورة','قيمة الفاتورة','المدفوع','المتبقي','الإجراء'],rows)+'</div><div class="panel" style="margin-top:14px"><h3>حركة محفظتي — آخر 50 حركة</h3>'+table(['الحركة','المبلغ','التاريخ','ملاحظة'],walletHistory)+'</div>';
+}
+window.collectorCollect=async invoiceId=>{
+ const invoice=cache.invoices.find(x=>x.id===invoiceId);if(!invoice)return;
+ const remaining=Math.max(0,Number(invoice.total||0)-Number(invoice.amount_paid||0));
+ const amount=Number(prompt('المتبقي على الفاتورة '+invoice.invoice_number+': '+money(remaining)+'\\nأدخل المبلغ الذي قبضته:'));
+ if(!Number.isFinite(amount)||amount<=0)return;
+ if(amount>remaining){alert('المبلغ أكبر من المتبقي.');return;}
+ const method=prompt('اكتب طريقة الدفع: قبض بالمكتب أو Wish Money','قبض بالمكتب')||'قبض بالمكتب';
+ const {data,error}=await db.rpc('collector_record_payment',{p_invoice_id:invoiceId,p_amount:amount,p_method:method,p_notes:null});
+ if(error){alert('تعذّر تسجيل الدفعة: '+error.message);return;}
+ invoice.amount_paid=Number(invoice.amount_paid||0)+amount;
+ invoice.status=invoice.amount_paid>=Number(invoice.total)?'paid':'partial';
+ const {data:payment,error:paymentError}=await db.from('payments').select('*').eq('id',data.payment_id).single();
+ if(paymentError||!payment){alert('تم تسجيل الدفعة وإضافتها إلى محفظتك، لكن تعذّر تحميل نسخة الإيصال للطباعة: '+(paymentError?.message||''));await loadAll();render();return;}
+ showReceipt(payment);
+ await loadAll();render();
+};
+
+function card(a,b,cl=''){return '<div class="card '+cl+'"><span>'+a+'</span><strong>'+b+'</strong></div>';}
+function toolbar(t,k){return '<div style="margin-bottom:12px;display:flex;justify-content:flex-start"><button onclick="openForm(\''+k+'\')">'+t+'</button></div>';}
+function table(head,rows){if(!rows.length)return '<div class="empty">لا توجد بيانات لعرضها</div>';return '<div class="tablewrap"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function customerName(id){return cache.customers.find(x=>x.id===id)?.name||'—';}function collectorName(id){return cache.collectors.find(x=>x.id===id)?.name||'—';}function invoiceNo(id){return cache.invoices.find(x=>x.id===id)?.invoice_number||'—';}
+function status(s){return '<span class="pill">'+esc(s||'غير محدد')+'</span>';}
+function actionButtons(k,id){return '<div class="actions">'+(k==='customer'?'<button class="secondary" onclick="customerDetails(\''+id+'\')">التفاصيل</button><button style="background:#16845b" onclick="chargeCustomer(\''+id+'\')">شحن بقيمة الاشتراك</button><button class="danger" onclick="deleteLastCharge(\''+id+'\')">حذف آخر شحن</button>':'')+(k==='customer'?'':'<button class="secondary" onclick="editRecord(\''+k+'\',\''+id+'\')">تعديل</button>')+(k==='customer'?'<button class="secondary" onclick="archiveCustomer(\''+id+'\',\'STOP\')">STOP</button><button class="danger" onclick="archiveCustomer(\''+id+'\',\'END\')">إنهاء الخدمة</button><button class="danger" onclick="deleteCustomer(\''+id+'\')">حذف</button>':'<button class="danger" onclick="deleteService(\''+id+'\')">حذف</button>')+'</div>';}
+function field(label,name,type='text',required=true,extra=''){return '<div><label>'+label+'</label><input name="'+name+'" type="'+type+'" '+(required?'required':'')+' '+extra+'></div>';}
+function selectField(label,name,opts){return '<div><label>'+label+'</label><select name="'+name+'" required>'+opts.map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('')+'</select></div>';}
+function collectorField(selected=''){const opts=cache.collectors.filter(x=>x.is_active!==false).map(x=>'<option value="'+esc(x.id)+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+'</option>').join('');return '<div><label>الجابي المسؤول</label><select name="collector_id"><option value="">— اختر الجابي —</option>'+opts+'</select></div>';}
+function customerServiceFields(){const opts=cache.services.filter(s=>s.is_active).map(s=>({value:s.id,label:s.name+' — '+money(s.price)}));const extras=['Fiber','IPTV','Cablevision Plus'];let h='<div style="grid-column:1/-1"><label>الخدمة الأساسية</label><select name="main_service_id"><option value="">— اختار الخدمة —</option>'+opts.map(o=>'<option value="'+esc(o.value)+'">'+esc(o.label)+'</option>').join('')+'</select><label>قيمة الاشتراك الحالية بالدولار</label><input name="main_price" type="number" min="0" step="0.01" placeholder="تُعبّأ تلقائياً من سعر الخدمة ويمكن تعديلها"></div>';for(const n of extras){const found=cache.services.find(s=>s.name.toLowerCase()===n.toLowerCase());const key=n.toLowerCase().replace(/[^a-z]/g,'');h+='<div style="grid-column:1/-1;background:#101929;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:5px"><label style="display:flex;align-items:center;gap:9px;margin:0;color:#fff"><input type="checkbox" name="extra_'+key+'" value="yes" style="width:auto"> '+n+'</label><label>قيمة الاشتراك الحالية بالدولار</label><input name="price_'+key+'" type="number" min="0" step="0.01" value="'+(found?Number(found.price):0)+'"></div>';}return h;}
+async function openModal(k,record={}){$('modalSave').classList.remove('hidden');$('modal').classList.remove('hidden');$('modalTitle').textContent=(k==='payment'&&record.customer_id?'جباية من المشترك':(record.id?'تعديل ':'إضافة ')+({customer:'مشترك',collector:'جابي',service:'خدمة',invoice:'فاتورة',payment:'دفعة',expense:'مصروف'}[k]));let f='';
+let existingServices=[];if(k==='customer'&&record.id){const q=await db.from('customer_services').select('*').eq('customer_id',record.id);existingServices=q.data||[];}if(k==='customer')f=field('اسم المشترك','name')+field('رقم الهاتف','phone')+field('العنوان','address', 'text',false)+'<div style="grid-column:1/-1;background:#101929;border:1px solid var(--line);border-radius:10px;padding:12px"><label style="display:flex;align-items:center;gap:10px;margin:0;color:#fff"><input type="checkbox" name="whatsapp_opt_out" value="yes" style="width:auto" '+(record.whatsapp_opt_out===true?'checked':'')+'> إيقاف رسائل واتساب لهذا المشترك</label><small class="muted">فعّل هذا المربع إذا كان المشترك لا يريد استلام رسائل واتساب. لن يظهر ضمن قوائم الإرسال.</small></div>'+collectorField(record.collector_id||'')+'<div><label>يوم التحصيل الشهري</label><select name="collection_day" required><option value="">— حدد يوم التحصيل —</option>'+Array.from({length:31},(_,i)=>'<option value="'+(i+1)+'">يوم '+(i+1)+'</option>').join('')+'</select></div>'+customerServiceFields()+'<div style="grid-column:1/-1"><label>ملاحظات</label><textarea name="notes">'+esc(record.notes||'')+'</textarea></div>';
+if(k==='collector')f=field('اسم الجابي','name')+field('رقم الهاتف','phone','text',false)+selectField('الحالة','is_active',[{value:'true',label:'فعال'},{value:'false',label:'متوقف'}]);
+if(k==='service')f=field('اسم الخدمة','name')+field('السعر بالدولار','price','number',true,'step="0.01" min="0"')+selectField('الحالة','is_active',[{value:'true',label:'فعالة'},{value:'false',label:'متوقفة'}]);
+if(k==='invoice')f=selectField('المشترك','customer_id',cache.customers.filter(x=>x.is_active!==false).map(x=>({value:x.id,label:x.name+' - '+(x.phone||'')})))+field('رقم الفاتورة','invoice_number')+field('تاريخ الفاتورة','invoice_date','date')+(record.subscription_charge?selectField('مدة الشحن','subscription_months',[{value:'1',label:'شهر واحد'},{value:'3',label:'3 أشهر'},{value:'6',label:'6 أشهر'}]):'')+field('تاريخ الاستحقاق','due_date','date',false)+field('المبلغ الإجمالي','total','number',true,'step="0.01" min="0"')+field('خصم','discount_amount','number',false,'step="0.01" min="0"')+'<div><label>ملاحظات</label><textarea name="notes"></textarea></div>';
+if(k==='payment'){const availableInvoices=cache.invoices.filter(x=>Number(x.total)>Number(x.amount_paid)&&(record.customer_id?x.customer_id===record.customer_id:true));const totalDue=availableInvoices.reduce((n,x)=>n+Number(x.total)-Number(x.amount_paid),0);f=(record.customer_id?'<div class="notice" style="grid-column:1/-1">إجمالي المبلغ المستحق على المشترك: <b>'+money(totalDue)+'</b></div>':'')+selectField('الفاتورة','invoice_id',availableInvoices.map(x=>({value:x.id,label:x.invoice_number+' — '+customerName(x.customer_id)})))+'<div class="notice" style="grid-column:1/-1" id="paymentInvoiceInfo">قيمة الفاتورة: — | المدفوع سابقاً: — | المتبقي: —</div>'+field('المبلغ المقبوض فعلياً','amount','number',true,'step="0.01" min="0.01" placeholder="اكتب المبلغ الذي قبضته"')+field('تاريخ الدفع','payment_date','date')+selectField('طريقة الدفع','method',[{value:'قبض بالمكتب',label:'قبض بالمكتب — تسليم إيصال مطبوع'},{value:'Wish Money',label:'Wish Money — إرسال الإيصال واتساب'}])+'<div><label>ملاحظات</label><textarea name="notes"></textarea></div>'; }
+if(k==='expense')f=field('وصف المصروف','description')+field('المبلغ','amount','number',true,'step="0.01" min="0.01"')+field('التاريخ','expense_date','date');
+$('modalBody').innerHTML='<form id="recordForm"><div class="formgrid">'+f+'</div></form>';
+const form=$('recordForm');Object.entries(record).forEach(([n,v])=>{const el=form.elements[n];if(el&&v!==null)el.value=String(v);});if(k==='invoice'){const customerSelect=form.elements.customer_id,totalInput=form.elements.total;const inferServicePrice=(name)=>{const n=String(name||'').trim().toLowerCase().replace(/\s+/g,' ');if(!n)return 0;if(n==='3a')return 80;if(n==='5a+net10g'||n==='a190'||n==='a5 190'||n==='a5 190')return 190;const m=n.match(/^service\s*[-_ ]?\s*(\d+(?:\.\d+)?)$/i);return m?Number(m[1]):0;};const fillCustomerTotal=async()=>{const customerId=customerSelect.value;if(!customerId){totalInput.value='';return;}totalInput.placeholder='جارٍ تحميل قيمة اشتراك المشترك...';const {data,error}=await db.from('customer_services').select('*').eq('customer_id',customerId);if(error){totalInput.placeholder='تعذّر تحميل قيمة الاشتراك';alert('تعذّر جلب خدمات المشترك وأسعارها: '+error.message);return;}const monthly=(data||[]).reduce((sum,item)=>{const linked=cache.services.find(v=>v.id===item.service_id);const name=item.service_name||linked?.name||'';const saved=Number(item.price)||0;return sum+(saved>0?saved:inferServicePrice(name));},0);const months=record.subscription_charge?Number(form.elements.subscription_months?.value||1):1;const total=monthly*months;totalInput.value=total>0?total.toFixed(2):'';totalInput.placeholder=total>0?'قيمة الاشتراك × '+months+' شهر':'لا توجد أسعار خدمات مسجّلة لهذا المشترك';};customerSelect.addEventListener('change',fillCustomerTotal);if(record.subscription_charge&&form.elements.subscription_months)form.elements.subscription_months.addEventListener('change',fillCustomerTotal);if(customerSelect.value)await fillCustomerTotal();}if(k==='customer'){const mainSelect=form.elements.main_service_id;if(mainSelect)mainSelect.addEventListener('change',()=>{const chosen=cache.services.find(v=>v.id===mainSelect.value);if(chosen&&form.elements.main_price)form.elements.main_price.value=Number(chosen.price)||0;});}if(k==='customer'&&record.id){const main=existingServices.find(s=>s.service_id);if(main&&form.elements.main_service_id){form.elements.main_service_id.value=main.service_id;if(form.elements.main_price)form.elements.main_price.value=main.price??'';}if(form.elements.main_service_id)form.elements.main_service_id.addEventListener('change',()=>{const chosen=cache.services.find(v=>v.id===form.elements.main_service_id.value);if(chosen&&form.elements.main_price)form.elements.main_price.value=Number(chosen.price)||0;});for(const [key,label] of [['fiber','Fiber'],['iptv','IPTV'],['cablevisionplus','Cablevision Plus']]){const s=existingServices.find(v=>(v.service_name||'').toLowerCase()===label.toLowerCase());if(s){form.elements['extra_'+key].checked=true;form.elements['price_'+key].value=s.price||0;}}}if(k==='invoice'&&!record.id){form.elements.invoice_date.value=dateNow();form.elements.invoice_number.value='INV-'+Date.now().toString().slice(-8);}if(k==='payment'&&!record.id){form.elements.payment_date.value=dateNow();const updatePaymentInfo=()=>{const selected=cache.invoices.find(x=>x.id===form.elements.invoice_id.value);const info=$('paymentInvoiceInfo');if(info)info.textContent=selected?'قيمة الفاتورة: '+money(selected.total)+' | المدفوع سابقاً: '+money(selected.amount_paid)+' | المتبقي: '+money(Number(selected.total)-Number(selected.amount_paid)):'لا توجد فاتورة مستحقة';};form.elements.invoice_id.addEventListener('change',updatePaymentInfo);if(form.elements.invoice_id.options.length){form.elements.invoice_id.selectedIndex=0;updatePaymentInfo();}}if(k==='expense'&&!record.id)form.elements.expense_date.value=dateNow();
+saveHandler=async()=>{const fd=new FormData(form);const data=Object.fromEntries(fd.entries());let payload={...data};if(k==='customer'){const mainId=data.main_service_id||'';const extras=[['fiber','Fiber'],['iptv','IPTV'],['cablevisionplus','Cablevision Plus']];const selected=[];if(mainId){const s=cache.services.find(x=>x.id===mainId);if(s)selected.push({service_id:s.id,service_name:s.name,price:data.main_price!==''?Number(data.main_price):(Number(s.price)||0)});}delete payload.main_price;for(const [key,label] of extras){if(fd.get('extra_'+key)==='yes'){const s=cache.services.find(x=>x.name.toLowerCase()===label.toLowerCase());selected.push({service_id:s?.id||null,service_name:label,price:Number(data['price_'+key])||0});}}delete payload.main_service_id;for(const [key] of extras){delete payload['extra_'+key];delete payload['price_'+key];}payload={...payload,collection_day:Number(payload.collection_day),collector_id:payload.collector_id||null,is_active:record.id?(record.is_active!==false):true,whatsapp_opt_out:form.elements.whatsapp_opt_out.checked};let customerId=record.id;if(record.id){const {error}=await db.from('customers').update(payload).eq('id',record.id);if(error)throw error;const {error:de}=await db.from('customer_services').delete().eq('customer_id',record.id);if(de)throw de;}else{const {data:created,error}=await db.from('customers').insert(payload).select().single();if(error)throw error;customerId=created.id;}if(selected.length){const rows=selected.map(x=>({...x,customer_id:customerId}));const {error:serviceError}=await db.from('customer_services').insert(rows);if(serviceError)throw new Error('تم حفظ بيانات المشترك لكن تعذّر حفظ خدماته: '+serviceError.message);}}if(k!=='customer'&&k!=='collector'&&k!=='service'&&k!=='invoice'&&k!=='payment'&&k!=='expense')return;if(k==='service')payload={...payload,price:Number(payload.price),is_active:payload.is_active==='true'};if(k==='collector')payload={...payload,is_active:payload.is_active==='true'};if(k==='invoice'){const invoiceTotal=Number(payload.total)||0;if(!payload.customer_id)throw new Error('اختار المشترك قبل إصدار الفاتورة.');if(!(invoiceTotal>0))throw new Error('اكتب قيمة الفاتورة أكبر من صفر.');const invoiceDate=payload.invoice_date||dateNow();const months=record.subscription_charge?Number(payload.subscription_months||1):1;if(record.subscription_charge&&![1,3,6].includes(months))throw new Error('مدة الشحن غير صحيحة.');const start=new Date(invoiceDate+'T12:00:00Z');const end=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+months,0));const coverageStart=invoiceDate.slice(0,7)+'-01';const coverageEnd=end.toISOString().slice(0,10);const monthlyAmount=record.subscription_charge?Number((invoiceTotal/months).toFixed(2)):invoiceTotal;payload={...payload,subtotal:invoiceTotal,discount_amount:Number(payload.discount_amount||0),fee:0,amount_paid:0,status:'unpaid',items:record.subscription_charge?[{type:'subscription_coverage',months,coverage_start:coverageStart,coverage_end:coverageEnd,monthly_amount:monthlyAmount}]:(Array.isArray(record.items)?record.items:[]),invoice_date:invoiceDate,due_date:record.subscription_charge?coverageEnd:(payload.due_date||null)};delete payload.total;delete payload.subscription_months;}if(k==='payment'){payload.amount=Number(payload.amount);const selectedInvoice=cache.invoices.find(x=>x.id===payload.invoice_id);const remaining=selectedInvoice?Math.max(0,Number(selectedInvoice.total)-Number(selectedInvoice.amount_paid)):0;if(!selectedInvoice)throw new Error('اختار الفاتورة أولاً.');if(!(payload.amount>0))throw new Error('اكتب المبلغ الذي قبضته فعلياً.');if(payload.amount>remaining)throw new Error('المبلغ المقبوض لا يمكن أن يكون أكبر من المتبقي على الفاتورة ('+money(remaining)+').');payload.receipt_number='REC-'+Date.now().toString().slice(-8);payload.payment_date=new Date((payload.payment_date||dateNow())+'T12:00:00').toISOString();}if(k==='expense')payload.amount=Number(payload.amount);let savedPayment=null;if(k==='collector'&&record.id){const {error}=await db.from('collectors').update(payload).eq('id',record.id);if(error)throw error;}else if(k==='collector'){const {data:res,error}=await db.from('collectors').insert(payload).select().single();if(error)throw error;if(!res?.id)throw new Error('قاعدة البيانات لم تؤكد إضافة الجابي.');const {data:credentials,error:credentialError}=await db.functions.invoke('create-collector',{body:{collector_id:res.id}});if(credentialError){window._collectorProvisionError=credentialError.message;}else{window._newCollectorCredentials=credentials;}}else if(k==='service'&&record.id){const {error}=await db.from('services').update(payload).eq('id',record.id);if(error)throw error;}else if(k!=='customer'){const {data:res,error}=await db.from(({service:'services',invoice:'invoices',payment:'payments',expense:'expenses'})[k]).insert(payload).select().single();if(error)throw error;if(!res||!res.id)throw new Error('قاعدة البيانات لم تؤكد إنشاء السجل. لم يتم إغلاق نافذة الحفظ.');if(k==='payment')savedPayment=res;if(k==='invoice'){cache.invoices=[res,...cache.invoices.filter(x=>x.id!==res.id)];}}
+if(k==='payment'){const inv=cache.invoices.find(x=>x.id===payload.invoice_id);if(inv){const paid=Number(inv.amount_paid||0)+payload.amount;const {error:e}=await db.from('invoices').update({amount_paid:paid,status:paid>=Number(inv.total)?'paid':'partial'}).eq('id',inv.id);if(e)throw e;}}
+$('modal').classList.add('hidden');await loadAll();render();if(k==='collector'&&!record.id){if(window._newCollectorCredentials){const x=window._newCollectorCredentials;alert('تم إنشاء حساب الجابي.\\nالبريد: '+x.email+'\\nكلمة المرور: '+x.password+'\\nاحفظهما الآن؛ كلمة المرور لن تظهر مرة ثانية.');window._newCollectorCredentials=null;}else if(window._collectorProvisionError){alert('تم إنشاء سجل الجابي، لكن تعذّر إنشاء حساب الدخول: '+window._collectorProvisionError+'\\nيجب نشر دالة create-collector أولاً ثم إنشاء بيانات الدخول.');window._collectorProvisionError=null;}}if(k==='payment'&&savedPayment)showReceipt(savedPayment);};}
+
+async function openBulkInvoiceModal(){
+  const active=cache.customers.filter(c=>c.is_active!==false);
+  if(!active.length){alert('لا يوجد مشتركون فعّالون لإنشاء الفواتير.');return;}
+  $('modalSave').classList.remove('hidden');$('modal').classList.remove('hidden');$('modalTitle').textContent='إنشاء الفواتير جماعياً';
+  $('modalBody').innerHTML='<div class="formgrid"><div style="grid-column:1/-1"><label>تاريخ الفواتير</label><input id="bulkInvoiceDate" type="date" required value="2027-01-01"></div><div style="grid-column:1/-1;display:flex;align-items:center;gap:10px;background:#101929;padding:10px;border-radius:9px"><input id="bulkSelectAll" type="checkbox" checked style="width:auto"><label for="bulkSelectAll" style="margin:0;color:#fff">تحديد كل المشتركين الفعّالين ('+active.length+')</label></div><div id="bulkCustomerList" style="grid-column:1/-1;max-height:300px;overflow:auto">'+active.map(c=>'<label style="display:flex;align-items:center;gap:9px;padding:7px;border-bottom:1px solid var(--line);color:#fff"><input class="bulkCustomer" type="checkbox" value="'+esc(c.id)+'" checked style="width:auto">'+esc(c.name)+' <span class="muted">— '+esc(c.phone||'')+'</span></label>').join('')+'</div><div class="notice" style="grid-column:1/-1">سيتم إنشاء فاتورة شهر واحد فقط لكل مشترك. سيتم استبعاد أي مشترك لديه فاتورة تغطي الشهر المحدد، بما فيها الشحنات الجديدة لمدة 3 أو 6 أشهر.</div></div>';
+  const all=$('bulkSelectAll'),items=[...document.querySelectorAll('.bulkCustomer')];
+  all.onchange=()=>items.forEach(x=>x.checked=all.checked);
+  items.forEach(x=>x.onchange=()=>{all.checked=items.every(v=>v.checked);});
+  saveHandler=async()=>{
+    const invoiceDate=$('bulkInvoiceDate').value;
+    const selected=items.filter(x=>x.checked).map(x=>x.value);
+    if(!invoiceDate)throw new Error('حدد تاريخ الفواتير أولاً.');
+    if(!selected.length)throw new Error('حدد مشتركاً واحداً على الأقل.');
+    const monthStart=invoiceDate.slice(0,7)+'-01';
+    const monthEnd=new Date(Date.UTC(Number(invoiceDate.slice(0,4)),Number(invoiceDate.slice(5,7)),0)).toISOString().slice(0,10);
+    const {data:services,error:servicesError}=await db.from('customer_services').select('customer_id,price').in('customer_id',selected);
+    if(servicesError)throw new Error('تعذّر جلب أسعار الخدمات: '+servicesError.message);
+    const totals=new Map();(services||[]).forEach(x=>totals.set(x.customer_id,(totals.get(x.customer_id)||0)+(Number(x.price)||0)));
+    const {data:existing,error:existingError}=await db.from('invoices').select('customer_id,invoice_date,items').in('customer_id',selected);
+    if(existingError)throw new Error('تعذّر فحص الفواتير الموجودة: '+existingError.message);
+    const targetMonth=monthStart.slice(0,7);const already=new Set((existing||[]).filter(x=>{const sameMonth=String(x.invoice_date||'').slice(0,7)===targetMonth;const covered=Array.isArray(x.items)&&x.items.some(it=>it&&it.type==='subscription_coverage'&&String(it.coverage_start||'').slice(0,7)<=targetMonth&&String(it.coverage_end||'').slice(0,7)>=targetMonth);return sameMonth||covered;}).map(x=>x.customer_id));
+    const rows=selected.filter(id=>(totals.get(id)||0)>0&&!already.has(id)).map((id,index)=>{const total=Number(totals.get(id).toFixed(2));return {customer_id:id,invoice_number:'INV-'+Date.now().toString().slice(-8)+'-'+(index+1),invoice_date:invoiceDate,due_date:monthEnd,subtotal:total,discount_amount:0,fee:0,amount_paid:0,status:'unpaid',items:[{type:'subscription_coverage',months:1,coverage_start:monthStart,coverage_end:monthEnd,monthly_amount:total}]};});
+    const noPrice=selected.filter(id=>(totals.get(id)||0)<=0).length;
+    const skipped=selected.filter(id=>already.has(id)).length;
+    if(rows.length){
+      const {data:created,error}=await db.from('invoices').insert(rows).select();
+      if(error)throw new Error('تعذّر إنشاء الفواتير: '+error.message);
+      if(!created||created.length!==rows.length)throw new Error('لم تؤكد قاعدة البيانات إنشاء كل الفواتير المطلوبة.');
+    }
+    $('modal').classList.add('hidden');await loadAll();render();
+    alert('اكتمل إنشاء الفواتير.\nتم الإنشاء: '+rows.length+'\nتم التخطي لوجود فاتورة أو فترة مدفوعة تغطي الشهر: '+skipped+'\nتخطّيها لعدم وجود أسعار خدمات: '+noPrice);
+  };
+}
+
+const reminderDefaults={
+  before:'مرحباً {name}، نذكّركم بأن موعد تسديد اشتراك الإنترنت قريب. قيمة الاشتراك: {amount}. يرجى تسديد المبلغ عبر Wish Money على الرقم 78946047. نشكر تعاونكم.',
+  today:'مرحباً {name}، نذكّركم بأن اليوم موعد تسديد اشتراككم الشهري. المبلغ المستحق: {amount}. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.',
+  late:'مرحباً {name}، نود تذكيركم بوجود مبلغ مستحق قدره {amount} على اشتراككم. يرجى تسديده عبر Wish Money على الرقم 78946047 لتفادي انقطاع الخدمة. نشكر تعاونكم.'
+};
+function getReminderTemplates(){
+ let saved={};try{saved=JSON.parse(localStorage.getItem('fawzinet_reminder_templates')||'{}')||{};}catch(e){}
+ const result={...reminderDefaults,...saved};
+ const payment='يرجى التسديد عبر Wish Money على الرقم 78946047.';
+ return Object.fromEntries(Object.entries(result).map(([key,value])=>{
+  let msg=String(value||'');
+  if(!msg.includes('78946047'))msg=msg.replace(/\s*(?:نشكر تعاونكم\.?|شكراً[^.]*\.?)*\s*$/,'').trim()+' '+payment;
+  if(!/نشكر تعاونكم/.test(msg))msg+=' نشكر تعاونكم.';
+  return [key,msg.trim()];
+ }));
+}
+let reminderDayFrom=1,reminderDayTo=31;
+window.applyReminderDayFilter=()=>{const from=Number($('reminderDayFrom').value),to=Number($('reminderDayTo').value);if(!from||!to||from>to){alert('اختار نطاقاً صحيحاً: يوم البداية يجب أن يكون أصغر من أو يساوي يوم النهاية.');return;}reminderDayFrom=from;reminderDayTo=to;render();};
+function reminderDayOptions(selected){return Array.from({length:31},(_,i)=>i+1).map(d=>'<option value="'+d+'" '+(d===selected?'selected':'')+'>'+d+'</option>').join('');}
+function reminderRows(type){
+ const today=new Date().getDate();
+ return cache.customers.filter(c=>c.is_active!==false).map(c=>{
+  const day=Number(c.collection_day);if(!Number.isInteger(day)||day<reminderDayFrom||day>reminderDayTo)return null;
+  const matching=cache.invoices.filter(v=>v.customer_id===c.id).filter(v=>{const total=Number(v.total)||0,paid=Number(v.amount_paid)||0,remaining=Math.max(0,total-paid);return type==='pending'?paid<=0&&remaining>0:paid>0&&remaining>0;});
+  if(!matching.length)return null;
+  const due=matching.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
+  return {c,due,isToday:day===today,key:day===today?'today':(day>today?'before':'late')};
+ }).filter(Boolean).sort((a,b)=>(b.isToday-a.isToday)||b.due-a.due);
+}
+function reminderTemplatesEditor(){
+ const t=getReminderTemplates();
+ return '<div class="panel" style="margin-top:14px"><h3>قوالب رسائل واتساب</h3><p class="muted">المتغيرات المتاحة: {name} اسم المشترك، {amount} المبلغ المستحق، {date} تاريخ اليوم.</p>'+[['before','قبل موعد التحصيل'],['today','يوم التحصيل'],['late','تذكير بالمبلغ المتأخر']].map(([k,l])=>'<div style="margin:12px 0"><label>'+l+'</label><textarea id="reminder_'+k+'" rows="3">'+esc(t[k])+'</textarea></div>').join('')+'<button onclick="saveReminderTemplates()">حفظ القوالب</button></div>';
+}
+function renderReminders(container){
+ title('التذكيرات والقوالب');
+ container.innerHTML='<div class="panel"><h3>إنشاء قائمة رسائل</h3><p class="muted">اختار نوع المستحقات ونطاق أيام التحصيل، وبعدها اضغط إنشاء. رح تظهر صفحة فيها المشتركين المطلوبين فقط.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+reminderDayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+reminderDayOptions(reminderDayTo)+'</select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createReminderList(\'pending\')">إنشاء قائمة Pending</button><button class="secondary" onclick="createReminderList(\'partial\')">إنشاء قائمة Partial</button></div></div>'+reminderTemplatesEditor();
+}
+window.createReminderList=type=>{
+ const from=Number($('reminderDayFrom')?.value||reminderDayFrom),to=Number($('reminderDayTo')?.value||reminderDayTo);
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to){alert('اختار نطاق أيام صحيح.');return;}
+ reminderDayFrom=from;reminderDayTo=to;
+ const rows=reminderRows(type),pending=type==='pending';
+ const tableRows=rows.map(({c,due,key})=>['<b>'+esc(c.name)+'</b>',esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill">'+(key==='today'?'موعد التحصيل اليوم':key==='before'?'موعد التحصيل قريب':'مبلغ مستحق')+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\''+c.id+'\',\''+key+'\')">واتساب</button>']);
+ $('content').innerHTML='<div class="panel"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><h3>قائمة '+(pending?'Pending — غير مدفوع':'Partial — مدفوع جزئياً')+'</h3><button class="secondary" onclick="render()">رجوع</button></div><p class="muted">المشتركين الفعّالين ضمن أيام التحصيل من '+from+' إلى '+to+' فقط.</p><div class="cards">'+card('عدد المشتركين',rows.length,'red')+card('إجمالي المتبقي',money(rows.reduce((n,x)=>n+x.due,0)))+'</div><div style="margin:12px 0"><button '+(rows.length?'':'disabled')+' onclick="startBulkReminders(\''+type+'\')">ابدأ إرسال رسائل واتساب بالتتابع</button></div>'+table(['المشترك','الهاتف','يوم التحصيل','حالة التذكير','المبلغ المستحق',''],tableRows)+'</div>';
+};
+window.saveReminderTemplates=()=>{
+ const values={before:$('reminder_before')?.value||'',today:$('reminder_today')?.value||'',late:$('reminder_late')?.value||''};
+ localStorage.setItem('fawzinet_reminder_templates',JSON.stringify(values));alert('تم حفظ القوالب على هذا الجهاز والمتصفح.');
+};
+function reminderWhatsappUrl(c,key,due){
+ let phone=String(c.phone||'').replace(/\D/g,'').replace(/^00/,'');if(!phone)return null;if(phone.startsWith('0'))phone=phone.slice(1);
+ const t=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
+ const msg=String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
+ return 'https://wa.me/'+phone+'?text='+encodeURIComponent(msg);
+}
+window.sendCustomerReminder=(id,key)=>{
+ const c=cache.customers.find(x=>x.id===id);if(!c)return;
+ const due=cache.invoices.filter(v=>v.customer_id===id).reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
+ const url=reminderWhatsappUrl(c,key,due);if(!url){alert('رقم هاتف المشترك غير موجود في ملفه.');return;}window.open(url,'_blank');
+};
+window.startBulkReminders=type=>{
+ const queue=[],missing=[];reminderRows(type).forEach(({c,due,key})=>{const url=reminderWhatsappUrl(c,key,due);if(!url){missing.push(c.name||'مشترك بلا اسم');return;}queue.push({name:c.name||'مشترك',url});});
+ if(!queue.length){alert('ما في مشتركين ضمن القائمة لديهم رقم هاتف صالح.');return;}
+ window._bulkReminderQueue=queue;window._bulkReminderIndex=0;
+ let status=$('bulkReminderStatus'),next=$('bulkReminderNext');
+ if(!status){const panel=$('content').querySelector('.panel');const div=document.createElement('div');div.id='bulkReminderStatus';div.className='notice';panel.insertBefore(div,panel.children[2]||null);status=div;const nd=document.createElement('div');nd.id='bulkReminderNext';panel.insertBefore(nd,panel.children[3]||null);next=nd;}
+ status.textContent='تم تجهيز '+queue.length+' رسالة. أرسل كل رسالة من واتساب ثم ارجع واضغط التالي.'+(missing.length?' تم تخطي '+missing.length+' بلا رقم هاتف.':'');
+ if(next)next.innerHTML='<button onclick="openNextBulkReminder()">فتح رسالة '+esc(queue[0].name)+' (1 من '+queue.length+')</button>';
+ window.open(queue[0].url,'_blank');
+};
+window.openNextBulkReminder=()=>{
+ const q=window._bulkReminderQueue||[],i=Number(window._bulkReminderIndex||0)+1;
+ if(i>=q.length){const status=$('bulkReminderStatus'),next=$('bulkReminderNext');if(status)status.textContent='انتهت القائمة. تمت مراجعة وفتح '+q.length+' رسالة واتساب.';if(next)next.innerHTML='';window._bulkReminderQueue=[];window._bulkReminderIndex=0;return;}
+ window._bulkReminderIndex=i;window.open(q[i].url,'_blank');
+ const next=$('bulkReminderNext');if(next)next.innerHTML=i+1<q.length?'<button onclick="openNextBulkReminder()">التالي: '+esc(q[i+1].name)+' ('+(i+2)+' من '+q.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
+ const status=$('bulkReminderStatus');if(status)status.textContent='تم فتح رسالة '+q[i].name+'. أرسلها من واتساب ثم اضغط التالي.';
+};
+
+
+
+let broadcastPreview=[],broadcastLogReady=false;
+function customerBroadcastBalance(c){
+ const invoices=cache.invoices.filter(v=>v.customer_id===c.id);
+ const remaining=invoices.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
+ const partial=invoices.some(v=>Number(v.amount_paid||0)>0&&Number(v.amount_paid||0)<Number(v.total||0));
+ const overdue=invoices.some(v=>Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0))>0&&v.due_date&&String(v.due_date).slice(0,10)<dateNow());
+ const subscription=cache.customer_services.filter(v=>v.customer_id===c.id).reduce((n,v)=>n+(Number(v.price)||0),0);
+ return {remaining,partial,overdue,subscription};
+}
+function broadcastPhone(value){
+ let p=String(value||'').replace(/\D/g,'').replace(/^00/,'');
+ if(p.startsWith('0'))p='961'+p.slice(1);
+ else if(p.length===8)p='961'+p;
+ return p;
+}
+function broadcastMessage(c,balance,subscription){
+ const choice=$('bcMessageChoice')?.value||'';
+ const values={name:c.name||'',amount:money(balance),subscription:money(subscription),date:new Date().toLocaleDateString('en-GB')};
+ let msg='';
+ if(choice==='custom')msg=$('bcCustomMessage')?.value||'';
+ else if(choice==='before'||choice==='today'||choice==='late')msg=getReminderTemplates()[choice]||'';
+ else if(choice==='default')msg='مرحباً {name}، قيمة اشتراكك الشهري هي {subscription}، والرصيد المتبقي عليك هو {amount}. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.';
+ return String(msg).replaceAll('{name}',values.name).replaceAll('{amount}',values.amount).replaceAll('{subscription}',values.subscription).replaceAll('{date}',values.date).trim();
+}
+function renderBroadcast(container){
+ title('WhatsApp Business Broadcast');
+ const templateLabels={before:'قبل موعد التحصيل',today:'يوم التحصيل',late:'تذكير بالمبلغ المتأخر'};
+ const templateOptions=Object.keys(getReminderTemplates()).map(k=>'<option value="'+esc(k)+'">'+esc(templateLabels[k]||k)+'</option>').join('');
+ const customerOptions=cache.customers.filter(c=>c.is_active!==false).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</option>').join('');
+ container.innerHTML='<div class="panel"><h3>اختيار طريقة الإرسال والمستلمين</h3><p class="muted">اختار إرسال لمشترك واحد بالاسم أو إرسال جماعي. بعدها اختار القالب بنفسك. ما في قالب بينفرض تلقائياً.</p><div class="notice">ملاحظة Meta: الرسائل النصية الحرة قد تُقبل فقط ضمن نافذة خدمة العملاء المفتوحة (24 ساعة). الإرسال خارجها يتطلب قالباً معتمداً؛ إعداد القوالب مؤجل كما اتفقنا.</div><div class="formgrid">'+
+ '<div><label>طريقة الإرسال</label><select id="bcSendMode" onchange="toggleBroadcastMode()"><option value="group">إرسال جماعي</option><option value="single">مشترك واحد بالاسم</option></select><div id="bcSingleCustomerWrap" class="hidden"><label>اختيار المشترك</label><select id="bcSingleCustomer"><option value="">— اختر اسم المشترك —</option>'+customerOptions+'</select></div></div>'+
+ '<div id="bcGroupFilters"><label><input id="bcUseDays" type="checkbox" checked style="width:auto;margin-left:7px">تفعيل فلتر يوم التحصيل</label><div class="filters"><div><label>من يوم</label><select id="bcDayFrom">'+reminderDayOptions(1)+'</select></div><div><label>إلى يوم</label><select id="bcDayTo">'+reminderDayOptions(31)+'</select></div></div></div>'+
+ '<div><label>أقل رصيد متبقٍ ($)</label><input id="bcMinBalance" type="number" min="1" step="0.01" value="1"></div>'+
+ '<div><label>اختيار قالب الرسالة — اختَر بنفسك قبل كل إرسال</label><select id="bcMessageChoice" onchange="toggleBroadcastCustomMessage()"><option value="">— اختر القالب —</option>'+templateOptions+'<option value="default">رسالة الاشتراك والرصيد</option><option value="custom">كتابة رسالة جديدة</option></select><div id="bcCustomWrap" class="hidden"><label>نص الرسالة</label><textarea id="bcCustomMessage" rows="4" placeholder="اكتب رسالتك هنا. المتغيرات: {name} {amount} {subscription} {date}"></textarea></div><p class="muted">المتغيرات: {name} اسم المشترك، {amount} الرصيد المتبقي، {subscription} قيمة الاشتراك، {date} تاريخ اليوم. القالب لا يُختار تلقائياً.</p></div>'+
+ '<div><label><input id="bcPartial" type="checkbox" style="width:auto;margin-left:7px">الدفعات الجزئية فقط (مستقل عن يوم التحصيل عند تعطيل فلتر الأيام)</label></div>'+
+ '<div><label><input id="bcOverdue" type="checkbox" style="width:auto;margin-left:7px">المتأخرون عن الدفع فقط</label></div>'+
+ '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="previewBroadcast()">معاينة المستلمين والرسائل</button><button class="secondary" onclick="clearBroadcastPreview()">مسح المعاينة</button></div></div>'+
+ '<div id="bcPreview" style="margin-top:14px"></div><div id="bcHistory" style="margin-top:14px"></div>';
+ loadBroadcastHistory();
+}
+window.clearBroadcastPreview=()=>{broadcastPreview=[];$('bcPreview').innerHTML='';};
+window.toggleBroadcastCustomMessage=()=>{
+ const choice=$('bcMessageChoice')?.value||'';
+ $('bcCustomWrap')?.classList.toggle('hidden',choice!=='custom');
+};
+window.toggleBroadcastMode=()=>{
+ const single=$('bcSendMode')?.value==='single';
+ $('bcSingleCustomerWrap')?.classList.toggle('hidden',!single);
+ $('bcGroupFilters')?.classList.toggle('hidden',single);
+ $('bcMinBalance')?.closest('div')?.classList.toggle('hidden',single);
+ $('bcPartial')?.closest('div')?.classList.toggle('hidden',single);
+ $('bcOverdue')?.closest('div')?.classList.toggle('hidden',single);
+};
+window.previewBroadcast=()=>{
+ const choice=$('bcMessageChoice')?.value||'';
+ if(!choice){alert('اختَر قالب الرسالة أو اختر كتابة رسالة جديدة قبل المعاينة.');return;}
+ if(choice==='custom'&&!String($('bcCustomMessage')?.value||'').trim()){alert('اكتب نص الرسالة أولاً.');return;}
+ const single=$('bcSendMode')?.value==='single';
+ const useDays=$('bcUseDays')?.checked,from=Number($('bcDayFrom')?.value),to=Number($('bcDayTo')?.value),min=Number($('bcMinBalance')?.value||1),partial=$('bcPartial')?.checked,overdue=$('bcOverdue')?.checked;
+ if(single&&!$('bcSingleCustomer')?.value){alert('اختار اسم المشترك أولاً.');return;}
+ if(!single&&useDays&&(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to)){alert('نطاق أيام التحصيل غير صحيح.');return;}
+ if(!single&&(!Number.isFinite(min)||min<1)){alert('أقل رصيد يجب أن يكون دولاراً واحداً أو أكثر.');return;}
+ let candidates=cache.customers.filter(c=>c.is_active!==false&&c.whatsapp_opt_out!==true);
+ if(single)candidates=candidates.filter(c=>c.id===$('bcSingleCustomer').value);
+ broadcastPreview=candidates.map(c=>({c,b:customerBroadcastBalance(c)}))
+ .filter(x=>single||x.b.remaining>=min)
+ .filter(x=>single||!useDays||(Number(x.c.collection_day)>=from&&Number(x.c.collection_day)<=to))
+ .filter(x=>single||!partial||x.b.partial)
+ .filter(x=>single||!overdue||x.b.overdue)
+ .map(x=>({...x,phone:broadcastPhone(x.c.phone),message:broadcastMessage(x.c,x.b.remaining,x.b.subscription)}));
+ renderBroadcastQueue();
+};
+window.renderBroadcastQueue=()=>{
+ const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
+ const remaining=broadcastPreview.filter(x=>!excluded.has(x.c.id));
+ const noPhone=remaining.filter(x=>!x.phone).length;
+ const rows=remaining.map(x=>[
+  '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
+  esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
+  x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
+  '<a class="button secondary" target="_blank" rel="noopener" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
+  '<button onclick="markBroadcastSent(\''+esc(x.c.id)+'\')">تم الإرسال</button>'
+ ]);
+ $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك، أرسل الرسالة بنفسك، ثم ارجع واضغط «تم الإرسال» ليختفي اسمه. غير المرسل يبقى بالقائمة. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
+ updateBroadcastExclusions();
+};
+window.updateBroadcastExclusions=()=>{
+ const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
+ const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id));
+ const count=$('bcSelectedCount');if(count)count.textContent=selected.length+' مشترك';
+};
+window.showBroadcastMessageById=id=>{
+ const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
+ $('modalTitle').textContent='معاينة رسالة — '+(x.c.name||'');
+ $('modalBody').innerHTML='<div style="white-space:pre-wrap;line-height:1.9">'+esc(x.message)+'</div>';
+ $('modalSave').style.display='none';$('modal').classList.remove('hidden');
+};
+window.markBroadcastSent=async id=>{
+ const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
+ if(!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
+ const {error}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:'sent',error_message:null,meta_message_id:null,sent_at:new Date().toISOString()});
+ if(error){alert('لم أستطع حفظ تأكيد الإرسال: '+error.message+' — سيبقى المشترك بالقائمة.');return;}
+ broadcastPreview=broadcastPreview.filter(v=>v.c.id!==id);
+ renderBroadcastQueue();
+ const status=$('bcSendStatus');if(status)status.textContent='تم تسجيل إرسال '+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'.';
+ await loadBroadcastHistory();
+};
+async function loadBroadcastHistory(){
+ const host=$('bcHistory');if(!host)return;
+ broadcastLogReady=false;
+ const {data,error}=await db.from('whatsapp_broadcast_logs').select('customer_name,phone,status,error_message,sent_at,created_at').order('created_at',{ascending:false}).limit(30);
+ if(error){host.innerHTML='<div class="notice">سجل الإرسال غير مفعّل بعد. نفّذ ملف supabase/whatsapp_broadcast.sql مرة واحدة في Supabase SQL Editor. ('+esc(error.message)+')</div>';updateBroadcastExclusions();return;}
+ broadcastLogReady=true;updateBroadcastExclusions();
+ host.innerHTML='<div class="panel"><h3>آخر 30 محاولة إرسال</h3>'+table(['المشترك','الهاتف','الحالة','التفاصيل','التاريخ'],(data||[]).map(x=>[esc(x.customer_name),esc(x.phone),x.status==='sent'?'<span class="pill good">نجاح API</span>':'<span class="pill bad">فشل</span>',esc(x.error_message||'—'),esc(String(x.sent_at||x.created_at||'').replace('T',' ').slice(0,19))]))+'</div>';
+}
+
+const customerExcelHeaders=['#','المشترك','الحالي','الخدمة','الحالة','اليوزر','يوم التحصيل','الجابي','تاريخ الانتهاء','الرسم','الرصيد','الجوال','الهاتف','الفئة','العنوان','ملاحظاتي','تاريخ آخر جباية','قيمة آخر جباية','Fiber','IPTV','Cablevision Plus'];
+window.exportCustomersExcel=async()=>{
+ if(!window.XLSX){alert('مكتبة Excel لم تتحمّل. حدّث الصفحة وحاول مجدداً.');return;}
+ const active=cache.customers.filter(c=>c.is_active!==false);
+ const {data:links,error}=await db.from('customer_services').select('*');
+ if(error){alert('تعذّر تحميل خدمات المشتركين: '+error.message);return;}
+ const rows=active.map((c,i)=>{
+  const sv=(links||[]).filter(x=>x.customer_id===c.id);
+  const main=sv.filter(x=>!['fiber','iptv','cablevision plus'].includes((x.service_name||'').toLowerCase()));
+  const inv=cache.invoices.filter(v=>v.customer_id===c.id);
+  const balance=inv.reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
+  const last=cache.payments.filter(p=>inv.some(v=>v.id===p.invoice_id)).sort((a,b)=>String(b.payment_date||'').localeCompare(String(a.payment_date||'')))[0];
+  const extraPrice=name=>{const x=sv.find(z=>(z.service_name||'').toLowerCase()===name.toLowerCase());return x?Number(x.price)||0:'';};
+  return {'#':i+1,'المشترك':c.name||'','الحالي':sv.reduce((n,x)=>n+(Number(x.price)||0),0),'الخدمة':sv.map(x=>x.service_name||'').filter(Boolean).join(' + '),'الحالة':c.is_active===false?'متوقف':'فعال','اليوزر':'','يوم التحصيل':c.collection_day||'','الجابي':collectorName(c.collector_id),'تاريخ الانتهاء':'','الرسم':main.reduce((n,x)=>{const base=cache.services.find(v=>v.id===x.service_id);return n+(Number(base?.price)||0);},0),'الرصيد':balance,'الجوال':c.phone||'','الهاتف':'','الفئة':'','العنوان':c.address||'','ملاحظاتي':c.notes||'','تاريخ آخر جباية':last?.payment_date||'','قيمة آخر جباية':last?.amount??'','Fiber':extraPrice('Fiber'),'IPTV':extraPrice('IPTV'),'Cablevision Plus':extraPrice('Cablevision Plus')};
+ });
+ const ws=XLSX.utils.json_to_sheet(rows,{header:customerExcelHeaders});ws['!cols']=customerExcelHeaders.map(h=>({wch:Math.max(14,h.length+3)}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'المشتركين');XLSX.writeFile(wb,'FAWZINET_Customers.xlsx');
+};
+
+window.showDuplicateReport=()=>{
+ const groups=new Map();
+ const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('ar');
+ const phone=v=>String(v||'').replace(/\\D/g,'');
+ for(const c of cache.customers){const n=norm(c.name),p=phone(c.phone);if(!n||!p)continue;const k=n+'|'+p,arr=groups.get(k)||[];arr.push(c);groups.set(k,arr);}
+ const dup=[...groups.values()].filter(g=>g.length>1).sort((a,b)=>b.length-a.length);
+ $('modalTitle').textContent='تقرير المشتركين المتطابقين';
+ $('modalSave').style.display='none';
+ $('modalBody').innerHTML=dup.length?'<div class="notice">التطابق هنا بالاسم ورقم الجوال معاً. راجع التفاصيل أولاً. زر الحذف سيحذف النسخ الزائدة التي لا ترتبط بفواتير أو إيصالات فقط، وسيُبقي السجل الأقدم وأي سجل مرتبط مالياً.</div><div class="tablewrap"><table><thead><tr><th>اسم المشترك</th><th>عدد النسخ</th><th>رقم الجوال</th><th>أيام التحصيل</th></tr></thead><tbody>'+dup.map(g=>'<tr><td>'+esc(g[0].name)+'</td><td>'+g.length+'</td><td>'+esc(g[0].phone||'')+'</td><td>'+esc([...new Set(g.map(x=>x.collection_day||'—'))].join('، '))+'</td></tr>').join('')+'</tbody></table></div><button class="secondary" style="margin-top:12px" onclick="reviewDuplicateDetails()">مراجعة التفاصيل والحذف الآمن</button>':'<div class="notice">لم يتم العثور على تكرارات مؤكدة بالاسم ورقم الجوال. لم يتم حذف أي بيانات.</div>';
+ $('modal').classList.remove('hidden');
+};
+window.reviewDuplicateDetails=async()=>{
+ const norm=v=>String(v||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('ar');
+ const phone=v=>String(v||'').replace(/\\D/g,'');
+ const groups=new Map();
+ for(const c of cache.customers){const n=norm(c.name),p=phone(c.phone);if(!n||!p)continue;const k=n+'|'+p,arr=groups.get(k)||[];arr.push(c);groups.set(k,arr);}
+ const duplicates=[...groups.values()].filter(g=>g.length>1);
+ if(!duplicates.length){alert('لا توجد مجموعات متطابقة بالاسم ورقم الجوال.');return;}
+ const ids=duplicates.flatMap(g=>g.map(c=>c.id));
+ const [invRes,receiptRes,serviceRes]=await Promise.all([
+  db.from('invoices').select('id,customer_id').in('customer_id',ids),
+  db.from('receipts').select('id,customer_id').in('customer_id',ids),
+  db.from('customer_services').select('id,customer_id,service_name,price').in('customer_id',ids)
+ ]);
+ const failed=[invRes,receiptRes,serviceRes].find(x=>x.error);
+ if(failed){alert('تعذّرت قراءة كل تفاصيل التكرار. لم يتم حذف أو تعديل أي بيانات. '+failed.error.message);return;}
+ const invoiceRows=invRes.data||[],receiptRows=receiptRes.data||[],serviceRows=serviceRes.data||[];
+ const candidates=[];
+ const rows=[];
+ for(const g of duplicates){
+  const sorted=g.slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+  const keeper=sorted[0];
+  for(const c of sorted){
+   const invoices=invoiceRows.filter(x=>x.customer_id===c.id).length;
+   const receipts=receiptRows.filter(x=>x.customer_id===c.id).length;
+   const services=serviceRows.filter(x=>x.customer_id===c.id);
+   const isKeeper=c.id===keeper.id;
+   const safe=!isKeeper&&invoices===0&&receipts===0;
+   if(safe)candidates.push(c.id);
+   rows.push('<tr><td>'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(c.address||'—')+'</td><td>'+esc(c.collection_day||'—')+'</td><td>'+services.map(x=>esc(x.service_name||'')+' ('+money(x.price)+')').join('<br>')+'</td><td>'+invoices+'</td><td>'+receipts+'</td><td>'+esc(String(c.created_at||'').slice(0,10)||'—')+'</td><td>'+(isKeeper?'الاحتفاظ بالسجل الأساسي':safe?'مرشح للحذف':'محمي — مرتبط مالياً')+'</td></tr>');
+  }
+ }
+ window._fawziDuplicateDeleteIds=candidates;
+ $('modalTitle').textContent='تفاصيل التكرار — مراجعة وحذف آمن';
+ $('modalSave').style.display='none';
+ $('modalBody').innerHTML='<div class="notice">راجع كل صف قبل الحذف. سيبقى أقدم سجل في كل مجموعة، وأي نسخة لها فاتورة أو إيصال محمية. لا تُحذف الدفعات أو الفواتير أو الإيصالات. النسخ المرشحة للحذف: <b>'+candidates.length+'</b>.</div><div class="tablewrap"><table><thead><tr><th>المشترك</th><th>الجوال</th><th>العنوان</th><th>يوم التحصيل</th><th>الخدمات</th><th>الفواتير</th><th>الإيصالات</th><th>تاريخ الإضافة</th><th>القرار</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><button class="danger" style="margin-top:12px" '+(candidates.length?'':'disabled')+' onclick="deleteReviewedDuplicates()">حذف النسخ الآمنة المحددة</button><div class="notice" style="margin-top:8px">إذا كان الحذف ممنوعاً بسبب ارتباط آخر في قاعدة البيانات، سيتوقف البرنامج ويعرض رسالة الخطأ.</div>';
+ $('modal').classList.remove('hidden');
+};
+window.deleteReviewedDuplicates=async()=>{
+ const ids=Array.isArray(window._fawziDuplicateDeleteIds)?window._fawziDuplicateDeleteIds:[];
+ if(!ids.length){alert('لا توجد نسخ آمنة للحذف.');return;}
+ if(!confirm('تأكيد نهائي: حذف '+ids.length+' مشتركاً زائداً فقط؟ تم فحص الفواتير والإيصالات، وسيبقى السجل الأقدم وكل سجل مرتبط مالياً.'))return;
+ let deleted=0,failed=0;const errors=[];
+ for(const id of ids){
+  const {error}=await db.from('customers').delete().eq('id',id);
+  if(error){failed++;errors.push(error.message);continue;}
+  deleted++;
+ }
+ window._fawziDuplicateDeleteIds=[];
+ await loadAll();render();
+ $('modal').classList.add('hidden');
+ alert('انتهت العملية. تم حذف: '+deleted+' | تعذّر حذف: '+failed+(errors.length?'\\n'+[...new Set(errors)].slice(0,3).join('\\n'):''));
+};
+window.importCustomersExcel=async(input)=>{
+ const file=input.files?.[0];if(!file)return;
+ try{
+  if(!window.XLSX)throw new Error('مكتبة Excel لم تتحمّل. حدّث الصفحة وحاول مجدداً.');
+  const data=await file.arrayBuffer();const wb=XLSX.read(data,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+  if(!ws)throw new Error('الملف لا يحتوي على ورقة بيانات.');
+  const records=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});
+  if(!records.length)throw new Error('لا توجد سطور مشتركين في الملف.');
+  const normalize=v=>String(v??'').trim();
+  const key=v=>normalize(v).replace(/\\s+/g,' ').toLocaleLowerCase('ar');
+  const digits=v=>normalize(v).replace(/\\D/g,'');
+  const parseMoney=v=>{const n=Number(normalize(v).replace(/[$,٬،]/g,'').replace(/[^0-9.\\-]/g,''));return Number.isFinite(n)?n:0;};
+  const existingByPhone=new Map(cache.customers.map(c=>[digits(c.phone),c]).filter(x=>x[0]));
+  const existingByName=new Map(cache.customers.map(c=>[key(c.name),c]).filter(x=>x[0]));
+  let created=0,matched=0,servicesAdded=0,skipped=0,failed=0;const errors=[];
+  for(let i=0;i<records.length;i++){
+   const row=Object.fromEntries(Object.entries(records[i]).map(([k,v])=>[normalize(k).replace(/^\\uFEFF/,''),v]));
+   const pick=(...keys)=>{for(const k of keys){const v=normalize(row[k]);if(v)return v;}return '';};
+   const name=pick('الاسم','المشترك','اسم المشترك','اسم الزبون');
+   const phone=pick('الجوال','الهاتف','رقم الهاتف','رقم الجوال','الموبايل');
+   const dayRaw=pick('يوم التحصيل','يوم الجباية','يوم الدفع');
+   const day=Number(dayRaw);
+   if(!name){skipped++;errors.push('السطر '+(i+2)+': اسم المشترك غير موجود.');continue;}
+   let customer=existingByPhone.get(digits(phone))||(existingByName.get(key(name))||null);
+   if(!customer&&(!Number.isInteger(day)||day<1||day>31)){failed++;errors.push('السطر '+(i+2)+': لا يمكن إضافة مشترك جديد من دون يوم تحصيل صحيح (1–31).');continue;}
+   if(!customer){
+    const payload={name,phone,address:pick('العنوان'),collection_day:day,notes:pick('ملاحظات','ملاحظاتي'),is_active:true};
+    const {data:createdCustomer,error}=await db.from('customers').insert(payload).select().single();
+    if(error||!createdCustomer?.id){failed++;errors.push('السطر '+(i+2)+': '+(error?.message||'لم يتم تأكيد إنشاء المشترك.'));continue;}
+    customer=createdCustomer;created++;
+    if(digits(phone))existingByPhone.set(digits(phone),customer);existingByName.set(key(name),customer);
+   }else matched++;
+   const {data:existingLinks,error:linkError}=await db.from('customer_services').select('*').eq('customer_id',customer.id);
+   if(linkError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّرت قراءة الخدمات: '+linkError.message);continue;}
+   const serviceRows=[];
+   const mainName=pick('الخدمة الأساسية','الخدمة','اسم الخدمة','الباقة','Service');
+   const mainPrice=parseMoney(pick('سعر الخدمة الأساسية','الحالي','قيمة الاشتراك','سعر الاشتراك','سعر الخدمة','Price'));
+   if(mainName||mainPrice>0){
+    const serviceName=mainName||'اشتراك الإنترنت';
+    const svc=cache.services.find(x=>key(x.name)===key(serviceName));
+    serviceRows.push({customer_id:customer.id,service_id:svc?.id||null,service_name:svc?.name||serviceName,price:mainPrice>0?mainPrice:(Number(svc?.price)||0)});
+   }
+   for(const [label,priceCols] of [['Fiber',['سعر Fiber','قيمة Fiber']],['IPTV',['سعر IPTV','قيمة IPTV']],['Cablevision Plus',['سعر Cablevision Plus','قيمة Cablevision Plus']]]){
+    const raw=pick(label,...priceCols),numeric=parseMoney(raw),flag=['نعم','yes','1','true','✓'].includes(raw.toLowerCase());
+    if(numeric>0||flag){
+     const svc=cache.services.find(x=>key(x.name)===key(label));
+     const separatePrice=parseMoney(pick(...priceCols));
+     serviceRows.push({customer_id:customer.id,service_id:svc?.id||null,service_name:svc?.name||label,price:numeric>0?numeric:(separatePrice>0?separatePrice:(Number(svc?.price)||0))});
+    }
+   }
+   if(serviceRows.length){
+    for(const service of serviceRows){
+     const existing=(existingLinks||[]).find(x=>key(x.service_name)===key(service.service_name)||(service.service_id&&x.service_id===service.service_id));
+     if(existing){
+      const {error:serviceError}=await db.from('customer_services').update({service_id:service.service_id||existing.service_id,service_name:service.service_name,price:service.price}).eq('id',existing.id);
+      if(serviceError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّر تحديث سعر '+service.service_name+': '+serviceError.message);}
+      else servicesAdded++;
+     }else{
+      const {error:serviceError}=await db.from('customer_services').insert(service);
+      if(serviceError){failed++;errors.push('السطر '+(i+2)+' — '+name+': تعذّر حفظ سعر '+service.service_name+': '+serviceError.message);}
+      else{servicesAdded++;existingLinks.push({...service,id:null});}
+     }
+    }
+   }else if(!(existingLinks||[]).length){skipped++;errors.push('السطر '+(i+2)+' — '+name+': لم أجد اسم خدمة أو قيمة اشتراك في أعمدة الملف.');}
+  }
+  await loadAll();render();
+  alert('انتهى الاستيراد/إصلاح الخدمات.\\nمشتركون جدد: '+created+'\\nمشتركون موجودون تم التعرف عليهم: '+matched+'\\nخدمات وأسعار تمت إضافتها: '+servicesAdded+'\\nصفوف تم تخطيها: '+skipped+'\\nأخطاء: '+failed+'\\n'+errors.slice(0,8).join('\\n'));
+ }catch(e){alert('تعذّر استيراد ملف Excel: '+(e.message||e));}
+ finally{input.value='';}
+};
+
+function receiptInfo(p){const inv=cache.invoices.find(v=>v.id===p.invoice_id);const customer=inv?cache.customers.find(v=>v.id===inv.customer_id):null;return {inv,customer,remaining:inv?Math.max(0,Number(inv.total||0)-Number(inv.amount_paid||0)):0};}
+function receiptMessage(p){const d=receiptInfo(p);return ['FAWZINET — إيصال قبض','رقم الإيصال: '+(p.receipt_number||'—'),'التاريخ: '+String(p.payment_date||'').slice(0,10),'اسم المشترك: '+(d.customer?.name||'—'),'رقم الفاتورة: '+(d.inv?.invoice_number||'—'),'المبلغ المقبوض: '+money(p.amount),'طريقة الدفع: '+(p.method||'—'),'المتبقي على الفاتورة: '+money(d.remaining),'شكراً لتسديدكم.'].join('\n');}
+function showReceipt(p){const d=receiptInfo(p);let phone=String(d.customer?.phone||'').replace(/[^0-9]/g,'').replace(/^00/,'');if(!phone)phone='78946047';let waPhone=phone.startsWith('961')?phone:phone.startsWith('0')?'961'+phone.slice(1):phone.length===8?'961'+phone:phone;window._receiptWa='https://wa.me/'+waPhone+'?text='+encodeURIComponent(receiptMessage(p));$('modalTitle').textContent='إيصال قبض — '+(p.receipt_number||'');$('modalBody').innerHTML='<div id="receiptPrint" style="background:#fff;color:#111;padding:22px;border-radius:8px;direction:rtl;font-family:Arial;line-height:1.9"><h2 style="text-align:center;margin:0">FAWZINET</h2><h3 style="text-align:center">إيصال قبض</h3><p>رقم الإيصال: <b>'+esc(p.receipt_number)+'</b></p><p>التاريخ: '+esc(String(p.payment_date||'').slice(0,10))+'</p><p>اسم المشترك: <b>'+esc(d.customer?.name||'—')+'</b></p><p>رقم الفاتورة: '+esc(d.inv?.invoice_number||'—')+'</p><hr><p>المبلغ المقبوض: <b>'+money(p.amount)+'</b></p><p>طريقة الدفع: '+esc(p.method||'—')+'</p><p>المتبقي على الفاتورة: <b>'+money(d.remaining)+'</b></p><hr><p style="text-align:center">شكراً لتسديدكم</p></div>'+(collectorSession||!String(p.method||'').toLowerCase().includes('wish')?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="printReceipt()">طباعة الإيصال للزبون</button></div>':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button style="background:#16845b" onclick="sendReceiptWhatsApp()">إرسال الإيصال عبر واتساب — 78946047</button></div>')+'';$('modalSave').classList.add('hidden');$('modal').classList.remove('hidden');}
+window.sendReceiptWhatsApp=()=>{if(!window._receiptWa){alert('رقم هاتف المشترك غير متوفر في ملفه');return;}window.open(window._receiptWa,'_blank');};
+window.printReceipt=()=>{const el=$('receiptPrint');if(!el)return;const w=window.open('','_blank','width=600,height=750');if(!w){alert('اسمح بفتح النوافذ المنبثقة للطباعة');return;}w.document.write('<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال قبض</title><style>body{font-family:Arial;padding:24px;color:#111}</style></head><body>'+el.innerHTML+'</body></html>');w.document.close();w.focus();w.print();};
+window.openForm=k=>openModal(k);window.editRecord=async(k,id)=>{const key=({customer:'customers',collector:'collectors',service:'services'})[k];const rec=cache[key]?.find(x=>x.id===id);if(rec)await openModal(k,rec);};
+window.searchCustomers=()=>{customerSearch=$('customerSearchInput')?.value.trim()||'';render();};
+window.clearCustomerSearch=()=>{customerSearch='';render();};
+window.customerDetails=async id=>{activeCustomerId=id;page='customer-detail';document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='customers'));await renderCustomerProfile();};
+window.renderCustomerProfile=async()=>{
+const id=activeCustomerId;const x=cache.customers.find(c=>c.id===id);if(!x){page='customers';render();return;}
+const {data:svcs,error:svcErr}=await db.from('customer_services').select('*').eq('customer_id',id);
+if(svcErr){$('content').innerHTML='<div class="notice">تعذّر تحميل خدمات المشترك: '+esc(svcErr.message)+'</div>';return;}
+const invoices=cache.invoices.filter(v=>v.customer_id===id);const outstanding=invoices.reduce((s,v)=>s+Math.max(0,Number(v.total||0)-Number(v.amount_paid||0)),0);
+title('ملف المشترك — '+(x.name||''));
+$('content').innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="secondary" onclick="backToCustomers()">رجوع إلى المشتركين</button><button onclick="editRecord(\'customer\',\''+id+'\')">تعديل بيانات المشترك</button><button style="background:#16845b" onclick="collectCustomer(\''+id+'\')">جباية</button><button class="secondary" onclick="chargeCustomer(\''+id+'\')">شحن بقيمة الاشتراك</button><button class="danger" onclick="deleteLastCharge(\''+id+'\')">حذف آخر شحن</button></div><div class="cards">'+card('الرصيد المستحق',money(outstanding),'red')+card('عدد الفواتير',invoices.length)+card('عدد الخدمات',(svcs||[]).length)+'</div><div class="panel"><h3>معلومات المشترك</h3><div class="formgrid"><p><b>رقم الزبون:</b> '+esc(String(cache.customers.filter(c=>c.is_active!==false).findIndex(c=>c.id===id)+1))+'</p><p><b>الاسم:</b> '+esc(x.name)+'</p><p><b>الهاتف:</b> '+esc(x.phone||'—')+'</p><p><b>العنوان:</b> '+esc(x.address||'—')+'</p><p><b>الجابي المسؤول:</b> '+esc(collectorName(x.collector_id))+'</p><p><b>يوم التحصيل:</b> '+esc(x.collection_day||'—')+'</p><p><b>الحالة:</b> '+(x.is_active?'<span class="pill good">فعال</span>':'<span class="pill bad">موقوف</span>')+'</p><p><b>ملاحظات:</b> '+esc(x.notes||'—')+'</p></div></div><div class="panel" style="margin-top:14px"><h3>الخدمات</h3>'+table(['الخدمة','السعر'],(svcs||[]).map(v=>[esc(v.service_name||'—'),money(v.price)]))+'</div><div class="panel" style="margin-top:14px"><h3>الفواتير والتشريج</h3>'+table(['رقم الفاتورة','التاريخ','الاستحقاق','الإجمالي','المدفوع','المتبقي'],invoices.map(v=>[esc(v.invoice_number),esc(v.invoice_date),esc(v.due_date||'—'),money(v.total),money(v.amount_paid),money(Math.max(0,Number(v.total)-Number(v.amount_paid)))]))+'</div>';
+};
+window.backToCustomers=()=>{page='customers';render();};window.chargeCustomer=id=>openModal('invoice',{customer_id:id,invoice_date:dateNow(),invoice_number:'INV-'+Date.now().toString().slice(-8),subscription_charge:true,subscription_months:1});window.collectCustomer=id=>openModal('payment',{customer_id:id});
+window.reviewDuplicateCharges=async()=>{
+ const {data:all,error}=await db.from('invoices').select('*');
+ if(error){alert('تعذّرت قراءة الفواتير. لم يتم تغيير أي بيانات: '+error.message);return;}
+ const covered=(all||[]).map(v=>({invoice:v,meta:Array.isArray(v.items)?v.items.find(it=>it&&it.type==='subscription_coverage'):null})).filter(x=>x.meta&&x.meta.coverage_start&&x.meta.coverage_end);
+ const key=x=>[x.invoice.customer_id,x.meta.coverage_start,x.meta.coverage_end,x.meta.months||1,Number(x.meta.monthly_amount||0).toFixed(2)].join('|');
+ const groups=new Map();for(const x of covered){const k=key(x),g=groups.get(k)||[];g.push(x);groups.set(k,g);}
+ const dup=[...groups.values()].filter(g=>g.length>1);
+ if(!dup.length){alert('ما لقيت شحنات مكررة مؤكدة بنفس المشترك وفترة التغطية والمبلغ. ما انحذف شي.');return;}
+ const ids=dup.flatMap(g=>g.map(x=>x.invoice.id));
+ const [p,r,it]=await Promise.all([db.from('payments').select('id,invoice_id').in('invoice_id',ids),db.from('receipts').select('id,invoice_id').in('invoice_id',ids),db.from('invoice_items').select('id,invoice_id').in('invoice_id',ids)]);
+ const bad=[p,r,it].find(x=>x.error);if(bad){alert('تعذّر فحص ارتباطات الفواتير. لم يتم حذف أي شيء: '+bad.error.message);return;}
+ const candidates=[],rows=[];
+ for(const g of dup){g.sort((a,b)=>String(a.invoice.created_at||a.invoice.invoice_date).localeCompare(String(b.invoice.created_at||b.invoice.invoice_date)));
+  for(let i=0;i<g.length;i++){const x=g[i],v=x.invoice,paid=Number(v.amount_paid||0),hasPayment=(p.data||[]).some(z=>z.invoice_id===v.id),hasReceipt=(r.data||[]).some(z=>z.invoice_id===v.id);
+   const keeper=i===0,safe=!keeper&&paid<=0&&!hasPayment&&!hasReceipt;
+   if(safe)candidates.push(v.id);
+   rows.push('<tr><td>'+esc(customerName(v.customer_id))+'</td><td>'+esc(v.invoice_date||'—')+'</td><td>'+esc(x.meta.coverage_start)+' إلى '+esc(x.meta.coverage_end)+'</td><td>'+money(v.total)+'</td><td>'+money(paid)+'</td><td>'+(keeper?'الاحتفاظ بالأولى':safe?'مرشحة للإلغاء':'محميّة — فيها قبض أو إيصال')+'</td></tr>');
+  }
+ }
+ window._duplicateChargeIds=candidates;
+ $('modalTitle').textContent='مراجعة الشحنات المكررة';
+ $('modalSave').style.display='none';
+ $('modalBody').innerHTML='<div class="notice">تم العثور على '+dup.length+' مجموعات مكررة. سيبقى أقدم شحن بكل مجموعة. لن تُلغى أي فاتورة عليها دفعة أو إيصال. الفواتير المرشحة للإلغاء: <b>'+candidates.length+'</b>.</div><div class="tablewrap"><table><thead><tr><th>المشترك</th><th>تاريخ الشحن</th><th>فترة التغطية</th><th>القيمة</th><th>المدفوع</th><th>القرار</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><button class="danger" style="margin-top:12px" '+(candidates.length?'':'disabled')+' onclick="deleteDuplicateCharges()">إلغاء الشحنات المكررة المرشحة</button>';
+ $('modal').classList.remove('hidden');
+};
+window.deleteDuplicateCharges=async()=>{
+ const ids=Array.isArray(window._duplicateChargeIds)?window._duplicateChargeIds:[];
+ if(!ids.length){alert('ما في شحنات آمنة للإلغاء.');return;}
+ if(!confirm('تأكيد: إلغاء '+ids.length+' فاتورة شحن مكررة غير مدفوعة فقط؟ ستبقى الشحنة الأولى وأي فاتورة مرتبطة بقبض أو إيصال.'))return;
+ for(const id of ids){const {error:itemError}=await db.from('invoice_items').delete().eq('invoice_id',id);if(itemError){alert('توقف الإلغاء لحماية البيانات: '+itemError.message);return;}const {error}=await db.from('invoices').delete().eq('id',id);if(error){alert('توقف الإلغاء: '+error.message);return;}}
+ window._duplicateChargeIds=[];await loadAll();render();$('modal').classList.add('hidden');alert('تم إلغاء '+ids.length+' شحنة مكررة غير مدفوعة. الشحنات الأولى والمدفوعات محفوظة.');
+};
+window.resetBilling=async()=>{
+ const names=['payments','receipts','invoice_items','invoices'];
+ const counts={};
+ for(const name of names){
+  const {count,error}=await db.from(name).select('id',{count:'exact',head:true});
+  if(error){alert('تعذّر فحص جدول '+name+'، ولم يتم حذف أي شيء: '+error.message);return;}
+  counts[name]=count||0;
+ }
+ const total=names.reduce((n,k)=>n+counts[k],0);
+ const summary='حركات سيتم حذفها نهائياً:\nفواتير: '+counts.invoices+'\nدفعات: '+counts.payments+'\nإيصالات: '+counts.receipts+'\nتفاصيل فواتير: '+counts.invoice_items+'\n\nسيبقى المشتركون والخدمات والأسعار والمصاريف كما هي. المجموع: '+total;
+ if(!confirm(summary+'\n\nهل تريد المتابعة؟'))return;
+ if(!confirm('تأكيد أخير: حذف كل الفواتير والدفعات والإيصالات وتفاصيلها؟ لا يمكن التراجع.'))return;
+ const {data,error}=await db.rpc('reset_subscription_billing');
+ if(error){alert('لم يتم التصفير. قد يلزم إنشاء إجراء التصفير الآمن في Supabase أولاً. التفاصيل: '+error.message);return;}
+ await loadAll();render();
+ alert('تم تصفير حركات الشحن القديمة بنجاح. المشتركون والخدمات والأسعار والمصاريف محفوظة. يمكنك الآن إنشاء فواتير كانون الثاني 2027.');
+};
+window.deleteLastCharge=async id=>{
+ const customer=cache.customers.find(c=>c.id===id);if(!customer)return;
+ const charges=cache.invoices.filter(v=>v.customer_id===id&&Array.isArray(v.items)&&v.items.some(it=>it&&it.type==='subscription_coverage')).sort((a,b)=>String(b.created_at||b.invoice_date||'').localeCompare(String(a.created_at||a.invoice_date||'')));
+ const invoice=charges[0];
+ if(!invoice){alert('ما في شحن اشتراك محفوظ حديثاً لهالمشترك حتى نحذفه.');return;}
+ if(Number(invoice.amount_paid||0)>0){alert('ما فينا نحذف آخر شحن لأن عليه مبلغ مدفوع.');return;}
+ const [payRes,receiptRes,itemRes]=await Promise.all([
+  db.from('payments').select('id',{count:'exact',head:true}).eq('invoice_id',invoice.id),
+  db.from('receipts').select('id',{count:'exact',head:true}).eq('invoice_id',invoice.id),
+  db.from('invoice_items').select('id',{count:'exact',head:true}).eq('invoice_id',invoice.id)
+ ]);
+ const failed=[payRes,receiptRes,itemRes].find(x=>x.error);
+ if(failed){alert('تعذّر التحقق من حركات الشحن. لم يتم حذف أي شيء: '+failed.error.message);return;}
+ if((payRes.count||0)>0||(receiptRes.count||0)>0){alert('ما فينا نحذف آخر شحن لأنه مرتبط بقبض أو إيصال.');return;}
+ if(!confirm('تأكيد حذف آخر شحن للمشترك '+customer.name+' بقيمة '+money(invoice.total)+'؟ سيتم حذف فاتورة الشحن فقط.'))return;
+ if((itemRes.count||0)>0){const {error}=await db.from('invoice_items').delete().eq('invoice_id',invoice.id);if(error){alert('تعذّر حذف تفاصيل الفاتورة: '+error.message);return;}}
+ const {error}=await db.from('invoices').delete().eq('id',invoice.id);
+ if(error){alert('تعذّر حذف آخر شحن: '+error.message);return;}
+ await loadAll();if(page==='customer-detail')await renderCustomerProfile();else render();
+ alert('تم حذف آخر شحن بنجاح.');
+};
+window.toggleCustomer=async id=>{const x=cache.customers.find(c=>c.id===id);if(!x)return;const {error}=await db.from('customers').update({is_active:!x.is_active}).eq('id',id);if(error){alert('تعذّر تغيير الحالة: '+error.message);return;}await loadAll();render();};
+window.archiveCustomer=async(id,kind)=>{const x=cache.customers.find(c=>c.id===id);if(!x||!x.is_active)return;const label=kind==='END'?'إنهاء الخدمة':'إيقاف الخدمة';if(!confirm('تأكيد '+label+' للمشترك '+x.name+'؟ سينتقل إلى الأرشيف.'))return;const marker='['+(kind==='END'?'إنهاء الخدمة':'إيقاف الخدمة')+'] '+dateNow();const notes=String(x.notes||'').trim();const {error}=await db.from('customers').update({is_active:false,notes:(notes?(notes+'\n'):'')+marker}).eq('id',id);if(error){alert('تعذّر نقل المشترك إلى الأرشيف: '+error.message);return;}await loadAll();page='archive';document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));render();};
+window.reactivateCustomer=async id=>{const x=cache.customers.find(c=>c.id===id);if(!x||x.is_active)return;if(!confirm('إعادة تفعيل '+x.name+' ونقله إلى قائمة المشتركين؟'))return;const {error}=await db.from('customers').update({is_active:true}).eq('id',id);if(error){alert('تعذّرت إعادة التفعيل: '+error.message);return;}await loadAll();page='customers';document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));render();};
+window.deleteCollector=async id=>{const x=cache.collectors.find(v=>v.id===id);if(!x)return;if(x.auth_user_id){if(!confirm('هذا الجابي لديه حساب دخول. هل تريد إيقاف حسابه ومنعه من الدخول؟ سيبقى سجل المحفظة محفوظاً.'))return;const {error}=await db.from('collectors').update({is_active:false}).eq('id',id);if(error){alert('تعذّر إيقاف الجابي: '+error.message);return;}await loadAll();render();alert('تم إيقاف حساب الجابي مع الحفاظ على سجل المحفظة.');return;}if(cache.customers.some(c=>c.collector_id===id)){alert('هذا الجابي مرتبط بمشتركين. غيّر الجابي لهم أولاً قبل الحذف.');return;}if(!confirm('تأكيد حذف الجابي '+x.name+'؟'))return;const {error}=await db.from('collectors').delete().eq('id',id);if(error){alert('تعذّر حذف الجابي: '+error.message);return;}await loadAll();render();};
+window.deleteService=async id=>{const x=cache.services.find(v=>v.id===id);if(!x)return;const {count,error:checkError}=await db.from('customer_services').select('id',{count:'exact',head:true}).eq('service_id',id);if(checkError){alert('تعذّر التحقق من ارتباط الخدمة: '+checkError.message);return;}if(count>0){alert('لا يمكن حذف هذه الخدمة لأنها مرتبطة بمشتركين. أوقفها بدلاً من حذفها.');return;}if(!confirm('تأكيد حذف الخدمة '+x.name+'؟'))return;const {error}=await db.from('services').delete().eq('id',id);if(error){alert('تعذّر حذف الخدمة: '+error.message);return;}await loadAll();render();};
+window.deleteCustomer=async id=>{const x=cache.customers.find(c=>c.id===id);if(!x)return;if(cache.invoices.some(v=>v.customer_id===id)){alert('لا يمكن حذف هذا المشترك لأن لديه فواتير مرتبطة. عطّله بدلاً من الحذف للحفاظ على السجلات المالية.');return;}if(!confirm('تأكيد حذف المشترك '+x.name+'؟'))return;const {error:se}=await db.from('customer_services').delete().eq('customer_id',id);if(se){alert('تعذّر حذف خدمات المشترك: '+se.message);return;}const {error}=await db.from('customers').delete().eq('id',id);if(error){alert('تعذّر حذف المشترك: '+error.message);return;}await loadAll();render();};
+$('modalSave').onclick=async()=>{try{await saveHandler?.();}catch(e){alert('تعذّر الحفظ: '+(e.message||e));}};$('modalClose').onclick=()=>{$('modal').classList.add('hidden');$('modalSave').style.display='';};$('modal').onclick=e=>{if(e.target===$('modal')){$('modal').classList.add('hidden');$('modalSave').style.display='';}};
+start();
+</script></body></html>
