@@ -351,7 +351,7 @@ window.renderBroadcastQueue=()=>{
   '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
   esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
-  '<a class="button secondary" target="_blank" rel="noopener" onclick="prepareBroadcastReturn(\''+esc(x.c.id)+'\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<a class="button secondary" target="_blank" rel="noopener" onclick="markBroadcastSent(\''+esc(x.c.id)+'\')" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
   ''
  ]);
@@ -391,11 +391,12 @@ window.addEventListener('pageshow',completeBroadcastReturn);
 window.markBroadcastSent=async(id,automatic=false)=>{
  const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
  if(!automatic&&!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
- const {error}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:'sent',error_message:null,meta_message_id:null,sent_at:new Date().toISOString()});
+ // Remove immediately when the WhatsApp button is clicked.
  broadcastPreview=broadcastPreview.filter(v=>v.c.id!==id);
  renderBroadcastQueue();
- const status=$('bcSendStatus');if(status)status.textContent=(automatic?'رجعت من واتساب وتمت إزالة ':'تم تسجيل إرسال ')+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'.';
- if(error)alert('اختفى المشترك من القائمة، لكن تعذّر حفظ سجل الإرسال في قاعدة البيانات: '+error.message);
+ const status=$('bcSendStatus');if(status)status.textContent='تم اعتبار تذكير '+(x.c.name||'المشترك')+' مُرسلاً وإزالته من القائمة. المتبقي: '+broadcastPreview.length+'.';
+ const {error}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:'sent',error_message:null,meta_message_id:null,sent_at:new Date().toISOString()});
+ if(error)alert('تمت إزالة المشترك من القائمة، لكن تعذّر حفظ سجل التذكير: '+error.message);
  else await loadBroadcastHistory();
 };
 async function loadBroadcastHistory(){
