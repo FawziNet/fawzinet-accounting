@@ -248,7 +248,8 @@ window.showBroadcastMessage=i=>{
 window.sendBroadcastNow=async()=>{
  const excluded=new Set([...document.querySelectorAll('.bcExclude:checked')].map(x=>x.dataset.id));
  const selected=broadcastPreview.filter(x=>!excluded.has(x.c.id)&&x.phone);
- if(!broadcastLogReady){alert('فعّل جدول سجل الإرسال في Supabase أولاً قبل الإرسال.');return;}\n if(!selected.length){alert('لا يوجد مستلمون محددون بأرقام صالحة.');return;}
+ if(!broadcastLogReady){alert('فعّل جدول سجل الإرسال في Supabase أولاً قبل الإرسال.');return;}
+ if(!selected.length){alert('لا يوجد مستلمون محددون بأرقام صالحة.');return;}
  if(!confirm('تأكيد بدء إرسال '+selected.length+' رسالة يدوياً عبر WhatsApp Business؟'))return;
  const btn=$('bcSend'),status=$('bcSendStatus');btn.disabled=true;
  let sent=0,failed=0,logErrors=0;
@@ -272,8 +273,10 @@ window.sendBroadcastNow=async()=>{
 };
 async function loadBroadcastHistory(){
  const host=$('bcHistory');if(!host)return;
+ broadcastLogReady=false;
  const {data,error}=await db.from('whatsapp_broadcast_logs').select('customer_name,phone,status,error_message,sent_at,created_at').order('created_at',{ascending:false}).limit(30);
- if(error){host.innerHTML='<div class="notice">سجل الإرسال غير مفعّل بعد. نفّذ ملف SQL المرفق مرة واحدة في Supabase SQL Editor. ('+esc(error.message)+')</div>';return;}
+ if(error){host.innerHTML='<div class="notice">سجل الإرسال غير مفعّل بعد. نفّذ ملف supabase/whatsapp_broadcast.sql مرة واحدة في Supabase SQL Editor. ('+esc(error.message)+')</div>';updateBroadcastExclusions();return;}
+ broadcastLogReady=true;updateBroadcastExclusions();
  host.innerHTML='<div class="panel"><h3>آخر 30 محاولة إرسال</h3>'+table(['المشترك','الهاتف','الحالة','التفاصيل','التاريخ'],(data||[]).map(x=>[esc(x.customer_name),esc(x.phone),x.status==='sent'?'<span class="pill good">نجاح API</span>':'<span class="pill bad">فشل</span>',esc(x.error_message||'—'),esc(String(x.sent_at||x.created_at||'').replace('T',' ').slice(0,19))]))+'</div>';
 }
 
