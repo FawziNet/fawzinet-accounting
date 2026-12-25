@@ -30,7 +30,7 @@ jobs:
           python3 - <<'PY'
           import re
           html = open('www/index.html', encoding='utf-8').read()
-          scripts = re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>', html)
+          scripts = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html)
           if not scripts:
               raise SystemExit('No inline application script found')
           open('/tmp/fawzinet-inline.js', 'w', encoding='utf-8').write(scripts[-1])
