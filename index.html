@@ -304,8 +304,8 @@ window.searchBroadcastCustomers=()=>{
  if(!input||!box)return;
  hidden.value='';
  const term=String(input.value||'').trim().toLocaleLowerCase('ar');
- const matches=cache.customers.filter(c=>c.is_active!==false&&(!term||String(c.name||'').toLocaleLowerCase('ar').includes(term)||String(c.phone||'').replace(/\\D/g,'').includes(term.replace(/\\D/g,'')))).slice(0,40);
- box.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary" style="display:block;width:100%;text-align:right;margin:0 0 3px" onclick="selectBroadcastCustomer(\\''+esc(c.id)+'\\')">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</button>').join(''):'<div class="empty">لا توجد نتائج مطابقة</div>';
+ const matches=cache.customers.filter(c=>c.is_active!==false&&(!term||String(c.name||'').toLocaleLowerCase('ar').includes(term)||String(c.phone||'').replace(/\D/g,'').includes(term.replace(/\D/g,'')))).slice(0,40);
+ box.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary" style="display:block;width:100%;text-align:right;margin:0 0 3px" onclick="selectBroadcastCustomer(\''+esc(c.id)+'\')">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</button>').join(''):'<div class="empty">لا توجد نتائج مطابقة</div>';
  box.classList.remove('hidden');
 };
 window.selectBroadcastCustomer=id=>{
