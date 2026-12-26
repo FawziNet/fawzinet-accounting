@@ -274,9 +274,9 @@ function renderBroadcast(container){
  title('WhatsApp Business Broadcast');
  const templateLabels={before:'قبل موعد التحصيل',today:'يوم التحصيل',late:'تذكير بالمبلغ المتأخر'};
  const templateOptions=Object.keys(getReminderTemplates()).map(k=>'<option value="'+esc(k)+'">'+esc(templateLabels[k]||k)+'</option>').join('');
- const customerOptions=cache.customers.filter(c=>c.is_active!==false).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</option>').join('');
+
  container.innerHTML='<div class="panel"><h3>اختيار طريقة الإرسال والمستلمين</h3><p class="muted">اختار إرسال لمشترك واحد بالاسم أو إرسال جماعي. بعدها اختار القالب بنفسك. ما في قالب بينفرض تلقائياً.</p><div class="notice">ملاحظة Meta: الرسائل النصية الحرة قد تُقبل فقط ضمن نافذة خدمة العملاء المفتوحة (24 ساعة). الإرسال خارجها يتطلب قالباً معتمداً؛ إعداد القوالب مؤجل كما اتفقنا.</div><div class="formgrid">'+
- '<div><label>طريقة الإرسال</label><select id="bcSendMode" onchange="toggleBroadcastMode()"><option value="group">إرسال جماعي</option><option value="single">مشترك واحد بالاسم</option></select><div id="bcSingleCustomerWrap" class="hidden"><label>اختيار المشترك</label><select id="bcSingleCustomer"><option value="">— اختر اسم المشترك —</option>'+customerOptions+'</select></div></div>'+
+ '<div><label>طريقة الإرسال</label><select id="bcSendMode" onchange="toggleBroadcastMode()"><option value="group">إرسال جماعي</option><option value="single">مشترك واحد بالاسم</option></select><div id="bcSingleCustomerWrap" class="hidden"><label>ابحث عن المشترك بالاسم أو رقم الهاتف</label><input id="bcSingleCustomerSearch" type="search" autocomplete="off" placeholder="اكتب اسم المشترك أو رقم الهاتف" oninput="searchBroadcastCustomers()" onclick="searchBroadcastCustomers()"><input id="bcSingleCustomer" type="hidden"><div id="bcSingleCustomerResults" class="hidden" style="max-height:220px;overflow:auto;background:#101929;border:1px solid var(--line);border-radius:10px;margin-top:5px"></div></div></div>'+
  '<div id="bcGroupFilters"><label><input id="bcUseDays" type="checkbox" checked style="width:auto;margin-left:7px">تفعيل فلتر يوم التحصيل</label><div class="filters"><div><label>من يوم</label><select id="bcDayFrom">'+reminderDayOptions(1)+'</select></div><div><label>إلى يوم</label><select id="bcDayTo">'+reminderDayOptions(31)+'</select></div></div></div>'+
  '<div><label>أقل رصيد متبقٍ ($)</label><input id="bcMinBalance" type="number" min="1" step="0.01" value="1"></div>'+
  '<div><label>اختيار قالب الرسالة — اختَر بنفسك قبل كل إرسال</label><select id="bcMessageChoice" onchange="toggleBroadcastCustomMessage()"><option value="">— اختر القالب —</option>'+templateOptions+'<option value="default">رسالة الاشتراك والرصيد</option><option value="custom">كتابة رسالة جديدة</option></select><div id="bcCustomWrap" class="hidden"><label>نص الرسالة</label><textarea id="bcCustomMessage" rows="4" placeholder="اكتب رسالتك هنا. المتغيرات: {name} {amount} {subscription} {date}"></textarea></div><p class="muted">المتغيرات: {name} اسم المشترك، {amount} الرصيد المتبقي، {subscription} قيمة الاشتراك، {date} تاريخ اليوم. القالب لا يُختار تلقائياً.</p></div>'+
@@ -298,6 +298,22 @@ window.toggleBroadcastMode=()=>{
  $('bcMinBalance')?.closest('div')?.classList.toggle('hidden',single);
  $('bcPartial')?.closest('div')?.classList.toggle('hidden',single);
  $('bcOverdue')?.closest('div')?.classList.toggle('hidden',single);
+};
+window.searchBroadcastCustomers=()=>{
+ const input=$('bcSingleCustomerSearch'),box=$('bcSingleCustomerResults'),hidden=$('bcSingleCustomer');
+ if(!input||!box)return;
+ hidden.value='';
+ const term=String(input.value||'').trim().toLocaleLowerCase('ar');
+ const matches=cache.customers.filter(c=>c.is_active!==false&&(!term||String(c.name||'').toLocaleLowerCase('ar').includes(term)||String(c.phone||'').replace(/\\D/g,'').includes(term.replace(/\\D/g,'')))).slice(0,40);
+ box.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary" style="display:block;width:100%;text-align:right;margin:0 0 3px" onclick="selectBroadcastCustomer(\\''+esc(c.id)+'\\')">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</button>').join(''):'<div class="empty">لا توجد نتائج مطابقة</div>';
+ box.classList.remove('hidden');
+};
+window.selectBroadcastCustomer=id=>{
+ const c=cache.customers.find(x=>x.id===id);
+ if(!c)return;
+ $('bcSingleCustomer').value=c.id;
+ $('bcSingleCustomerSearch').value=(c.name||'')+(c.phone?' — '+c.phone:'');
+ $('bcSingleCustomerResults').classList.add('hidden');
 };
 window.previewBroadcast=()=>{
  const choice=$('bcMessageChoice')?.value||'';
