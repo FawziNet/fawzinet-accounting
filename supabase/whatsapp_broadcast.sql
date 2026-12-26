@@ -22,6 +22,9 @@ create index if not exists whatsapp_broadcast_logs_customer_id_idx
 
 alter table public.whatsapp_broadcast_logs enable row level security;
 
+-- PostgREST table privileges are separate from RLS policies.
+grant select, insert on table public.whatsapp_broadcast_logs to authenticated;
+
 DO $$
 BEGIN
   EXECUTE 'DROP POLICY IF EXISTS whatsapp_broadcast_logs_select_own ON public.whatsapp_broadcast_logs';
