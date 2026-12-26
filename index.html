@@ -304,14 +304,14 @@ window.searchBroadcastCustomers=()=>{
  if(!input||!box||!hidden)return;
  hidden.value='';
  const term=String(input.value||'').trim().toLocaleLowerCase('ar');
- const digits=term.replace(/\\D/g,'');
+ const digits=term.replace(/\D/g,'');
  const matches=cache.customers.filter(c=>{
   if(c.is_active===false)return false;
   const name=String(c.name||'').toLocaleLowerCase('ar');
-  const phone=String(c.phone||'').replace(/\\D/g,'');
+  const phone=String(c.phone||'').replace(/\D/g,'');
   return !term||name.includes(term)||(digits.length>0&&phone.includes(digits));
  }).slice(0,40);
- box.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary" style="display:block;width:100%;text-align:right;margin:0 0 3px" onclick="selectBroadcastCustomer(\\''+esc(c.id)+'\\')">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</button>').join(''):'<div class="empty">لا توجد نتائج مطابقة</div>';
+ box.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary" style="display:block;width:100%;text-align:right;margin:0 0 3px" onclick="selectBroadcastCustomer(\''+esc(c.id)+'\')">'+esc(c.name||'—')+(c.phone?' — '+esc(c.phone):'')+'</button>').join(''):'<div class="empty">لا توجد نتائج مطابقة</div>';
  box.classList.remove('hidden');
 };
 window.selectBroadcastCustomer=id=>{
