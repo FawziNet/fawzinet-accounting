@@ -95,7 +95,7 @@ function render(){if(!db)return;const c=$('content');if(collectorSession){render
  c.innerHTML='<div class="octa-welcome"><div><div class="octa-eyebrow">FAWZINET / COLLECTIONS</div><h3>مرحباً بك في لوحة الجباية</h3><p>متابعة المشتركين والدفعات والتحصيلات من حساب Administrator.</p></div><div class="octa-date">'+new Date().toLocaleDateString('ar-LB',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'</div></div>'+
  '<div class="octa-section-head"><h3>ملخص الحسابات</h3><span>الأرقام المالية حسب الفترة المحددة، والأرصدة المستحقة حسب الفواتير المفتوحة</span></div>'+
  '<div class="cards octa-kpis">'+
- card('إجمالي المشتركين',activeCustomers.length,'blue')+
+ card('إجمالي المشتركين',cache.customers.length,'blue')+
  card('Pending — غير مدفوع',pendingCustomers,'red')+
  card('Partial — مدفوع جزئياً',partialCustomers,'amber')+
  card('الجبايات المتأخرة',overdueCustomers,'red')+
@@ -115,6 +115,7 @@ function render(){if(!db)return;const c=$('content');if(collectorSession){render
  '<div class="octa-summary-row"><span>عدد إيصالات القبض</span><strong>'+pay.length+'</strong></div>'+
  '<div class="octa-summary-row"><span>إجمالي قيمة الفواتير</span><strong>'+money(sum(inv,'total'))+'</strong></div>'+
  '<div class="octa-summary-row"><span>إجمالي المقبوض ضمن الفترة</span><strong class="positive">'+money(collected)+'</strong></div>'+
+ '<div class="octa-summary-row"><span>المشتركون النشطون</span><strong>'+activeCustomers.length+'</strong></div>'+
  '<div class="octa-summary-row"><span>عدد المشتركين غير النشطين</span><strong>'+cache.customers.filter(x=>x.is_active===false).length+'</strong></div>'+
  '</div></div></div>';
  return;
