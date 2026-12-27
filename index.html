@@ -121,6 +121,9 @@ async function sendWhatsAppMessage({phone,message,customer=null,source='broadcas
    if(response&&typeof response.clone==='function'){
     const payload=await response.clone().json();
     detail=payload.error||payload.message||detail;
+    if(Array.isArray(payload.missing)&&payload.missing.length)detail+=' — الإعدادات الناقصة: '+payload.missing.join(', ');
+    if(payload.stage)detail+=' — المرحلة: '+payload.stage;
+    if(payload.detail)detail+=' — التفاصيل: '+payload.detail;
     if(payload.provider_status)detail+=' (رمز مزوّد الخدمة: '+payload.provider_status+')';
    }
   }catch(_){}
