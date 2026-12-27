@@ -6,6 +6,7 @@ on:
       - feature/hypersender-whatsapp
     paths:
       - "supabase/functions/send-whatsapp/**"
+      - ".github/workflows/deploy-hypersender-whatsapp.yml"
 
 jobs:
   deploy:
