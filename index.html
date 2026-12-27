@@ -152,7 +152,7 @@ window.selectVisibleBroadcast=checked=>{const term=String($('broadcastSearch')?.
 window.clearBroadcastSelection=()=>{window._broadcastSelected.clear();$('broadcastCustomerList').innerHTML=broadcastCustomerList();};
 window.applyBroadcastTemplate=()=>{const key=$('broadcastTemplate')?.value||'custom';if(key==='custom'){$('broadcastMessage').value='';return;}$('broadcastMessage').value=getReminderTemplates()[key]||'';};
 window.testWhatsAppConnection=async()=>{
- if(!confirm('سيتم إرسال رسالة اختبار إلى رقم FawziNet المرتبط فقط (+96178946047). هل تريد المتابعة؟'))return;
+ if(!confirm('سيتم إرسال رسالة اختبار إلى رقم FawziNet المرتبط فقط (96178946047). هل تريد المتابعة؟'))return;
  try{
   await sendWhatsAppMessage({phone:'96178946047',message:'اختبار ربط واتساب FawziNet. إذا وصلتك هذه الرسالة، الاتصال يعمل.',source:'connection-test'});
   alert('Hypersender قبل طلب رسالة الاختبار إلى رقم FawziNet. تحقق من واتساب على الهاتف. قبول الطلب لا يعني تأكيد الوصول.');
