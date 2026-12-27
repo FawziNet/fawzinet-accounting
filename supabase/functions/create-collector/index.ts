@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
   const storedLogin = await admin.from("collectors").select("login_email").eq("id", collectorId).single();
   if (storedLogin.error) return json({ error: storedLogin.error.message }, 500);
   const email = String(body.email || storedLogin.data?.login_email || `collector-${localPart}@login.fawzinet.local`).trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) return json({ error: "A valid collector email is required." }, 400);
+  if (!email.includes("@") || !email.split("@")[1]?.includes(".")) return json({ error: "A valid collector email is required." }, 400);
   const username = email.split("@")[0];
   const randomPassword = () => {
     const bytes = new Uint8Array(18);
