@@ -174,7 +174,7 @@ window.settleCollector=async id=>{
  if(error){alert('تعذّر تسجيل الاستلام: '+error.message);return;}
  await loadAll();render();alert('تم تسجيل استلام '+money(amount)+' من '+collector.name+'. الرصيد المتبقي: '+money(data?.balance||0));
 };
-async window.openCustomerWhatsApp=id=>{
+window.openCustomerWhatsApp=id=>{
  const customer=cache.customers.find(c=>c.id===id);
  if(!customer||!String(customer.phone||'').trim()){alert('لا يوجد رقم هاتف مسجّل لهذا المشترك.');return;}
  let phone=String(customer.phone).replace(/[^0-9]/g,'');
@@ -184,7 +184,7 @@ async window.openCustomerWhatsApp=id=>{
  if(!phone){alert('رقم هاتف المشترك غير صالح.');return;}
  window.open('https://wa.me/'+phone,'_blank');
 };
-function renderCollectorPortal(){
+async function renderCollectorPortal(){
  if(!collectorSession.is_active){title('الحساب موقوف');$('content').innerHTML='<div class="notice">هذا الحساب موقوف حالياً. راجع الإدارة لإعادة تفعيله.</div>';return;}
  const rows=[];
  for(const inv of cache.invoices){
