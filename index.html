@@ -163,6 +163,7 @@ window.testWhatsAppConnection=async()=>{
 };
 window.sendBroadcastMessages=async()=>{
  const base=String($('broadcastMessage')?.value||'').trim(),button=$('broadcastSend'),status=$('broadcastStatus');
+ await loadAll();
  const eligibleIds=new Set(broadcastEligibleCustomers().map(c=>c.id));const ids=[...window._broadcastSelected].filter(id=>eligibleIds.has(id));window._broadcastSelected=new Set(ids);
  if(!ids.length){alert('ما في مشتركين محددين عليهم رصيد مستحق ولديهم رقم هاتف.');$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();return;}
  if(!base){alert('اكتب نص الرسالة أو اختار قالباً.');return;}
