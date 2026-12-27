@@ -58,7 +58,7 @@ async function renderCollectorsAdmin(container){
   const wallet=error?'—':money(balance||0);
   const status=x.is_active===false?'<span class="pill bad">متوقف</span>':'<span class="pill good">فعال</span>';
   const login=x.login_email?esc(x.login_email):'<span class="muted">لم يُنشأ حساب دخول</span>';
-  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions">'+(!x.login_email?'<button onclick="provisionCollectorLogin(\\''+x.id+'\\')">إنشاء حساب دخول</button>':'')+'<button class="secondary" onclick="editRecord(\\'collector\\',\\''+x.id+'\\')">تعديل</button><button onclick="settleCollector(\\''+x.id+'\\')">استلام فلوس</button><button class="danger" onclick="deleteCollector(\\''+x.id+'\\')">إيقاف/حذف</button></div>'];
+  return [esc(x.name),esc(x.phone||'—'),status,login,'<b>'+wallet+'</b>','<div class="actions">'+(!x.login_email?'<button onclick="provisionCollectorLogin(\''+x.id+'\')">إنشاء حساب دخول</button>':'')+'<button class="secondary" onclick="editRecord(\'collector\',\''+x.id+'\')">تعديل</button><button onclick="settleCollector(\''+x.id+'\')">استلام فلوس</button><button class="danger" onclick="deleteCollector(\''+x.id+'\')">إيقاف/حذف</button></div>'];
  }));
  container.innerHTML=toolbar('إضافة جابي','collector')+'<div class="notice">محفظة كل جابي تعرض المقبوضات التي سجّلها ناقص المبالغ التي سلّمها للإدارة.</div><div class="panel">'+table(['اسم الجابي','الهاتف','الحالة','إيميل الدخول','المحفظة','الإجراءات'],rows)+'</div>';
 }
@@ -82,7 +82,7 @@ async function renderCollectorPortal(){
   const kind=paid>0?'partial':'pending';
   if(page==='pending'&&kind!=='pending')continue;
   if(page==='partial'&&kind!=='partial')continue;
-  rows.push([esc(customer.name||'—'),esc(customer.address||'—'),esc(customer.phone||'—'),esc(inv.invoice_number||'—'),money(total),money(paid),'<b>'+money(remaining)+'</b>','<button onclick="collectorCollect(\\''+inv.id+'\\')">قبض دفعة</button>']);
+  rows.push([esc(customer.name||'—'),esc(customer.address||'—'),esc(customer.phone||'—'),esc(inv.invoice_number||'—'),money(total),money(paid),'<b>'+money(remaining)+'</b>','<button onclick="collectorCollect(\''+inv.id+'\')">قبض دفعة</button>']);
  }
  const {data:balance,error}=await db.rpc('collector_wallet_balance',{p_collector_id:collectorSession.id});
  const {data:walletRows}=await db.from('collector_wallet_transactions').select('*').eq('collector_id',collectorSession.id).order('created_at',{ascending:false}).limit(50);
