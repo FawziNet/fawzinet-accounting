@@ -242,7 +242,7 @@ window.startBulkReminders=async type=>{
  if(!confirm('سيتم إرسال '+queue.length+' تذكير عبر WhatsApp من رقم FawziNet. نتابع؟'))return;
  let status=$('bulkReminderStatus');
  if(!status){const panel=$('content').querySelector('.panel');const div=document.createElement('div');div.id='bulkReminderStatus';div.className='notice';panel.insertBefore(div,panel.children[2]||null);status=div;}
- const start=document.querySelector('button[onclick="startBulkReminders(\\''+type+'\\')"]');if(start)start.disabled=true;
+ const start=[...document.querySelectorAll('#content button')].find(b=>b.textContent.includes('ابدأ إرسال رسائل واتساب'));if(start)start.disabled=true;
  let sent=0,failed=0;
  for(let i=0;i<queue.length;i++){
   const x=queue[i];
@@ -368,11 +368,11 @@ window.renderBroadcastQueue=()=>{
   '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
   esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
-  '<button onclick="sendBroadcastMessage(\\''+esc(x.c.id)+'\\')">إرسال عبر واتساب</button> '+
+  '<button onclick="sendBroadcastMessage(\''+esc(x.c.id)+'\')">إرسال عبر واتساب</button> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
   '<button onclick="markBroadcastSent(\''+esc(x.c.id)+'\')">تم الإرسال</button>'
  ]);
- $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. افتح واتساب لكل مشترك، أرسل الرسالة بنفسك، ثم ارجع واضغط «تم الإرسال» ليختفي اسمه. غير المرسل يبقى بالقائمة. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
+ $('bcPreview').innerHTML='<div class="panel"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>قائمة الإرسال المتبقية</h3><strong id="bcSelectedCount">'+remaining.length+' مشترك</strong></div><p class="muted">القالب الذي اخترته محفوظ لكل الرسائل في هذه القائمة. اضغط «إرسال عبر واتساب» لإرسال الرسالة مباشرة من رقم FawziNet. أرقام غير صالحة: '+noPhone+'.</p><div id="bcQueueTable">'+table(['استثناء','المشترك','الهاتف','يوم التحصيل','قيمة الاشتراك','المتبقي','دفعة جزئية','متأخر','الإجراء'],rows)+'</div><div id="bcSendStatus" class="notice" style="margin-top:12px">لم يتم تأكيد إرسال أي رسالة بعد.</div></div>';
  updateBroadcastExclusions();
 };
 window.updateBroadcastExclusions=()=>{
