@@ -52,12 +52,12 @@ Deno.serve(async (req) => {
   let body: { phone?: string; message?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
-  let phone = String(body.phone || "").replace(/\\D/g, "").replace(/^00/, "");
+  let phone = String(body.phone || "").replace(/\D/g, "").replace(/^00/, "");
   if (phone.startsWith("0")) phone = "961" + phone.slice(1);
   else if (phone.length === 8) phone = "961" + phone;
   const message = String(body.message || "").trim();
 
-  if (!/^\\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
+  if (!/^\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
   if (!message || message.length > 4096) return json({ error: "نص الرسالة فارغ أو أطول من الحد المسموح." }, 400);
 
   let response: Response;
