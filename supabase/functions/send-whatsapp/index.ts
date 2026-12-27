@@ -18,12 +18,10 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const hypersenderKey = Deno.env.get("HYPERSENDER_API_KEY");
   const missingSecrets = [
     !supabaseUrl ? "SUPABASE_URL" : null,
     !anonKey ? "SUPABASE_ANON_KEY" : null,
-    !serviceKey ? "SUPABASE_SERVICE_ROLE_KEY" : null,
     !hypersenderKey ? "HYPERSENDER_API_KEY" : null,
   ].filter(Boolean);
   if (missingSecrets.length) {
@@ -48,33 +46,18 @@ Deno.serve(async (req) => {
     return json({ error: "Only the Fawzinet administrator can send WhatsApp messages." }, 403);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  let collectorResult;
-  try {
-    collectorResult = await admin
-      .from("collectors").select("id").eq("auth_user_id", caller.id).maybeSingle();
-  } catch (error) {
-    console.error("WhatsApp collector lookup threw:", error);
-    return json({ error: "Supabase collector lookup failed.", detail: error instanceof Error ? error.message : String(error), stage: "collector_lookup" }, 500);
-  }
-  const { data: collector, error: collectorError } = collectorResult;
-  if (collectorError) {
-    console.error("WhatsApp collector lookup error:", collectorError);
-    return json({ error: "Supabase collector lookup failed.", detail: collectorError.message, code: collectorError.code || null, stage: "collector_lookup" }, 500);
-  }
-  if (collector) return json({ error: "Collector accounts cannot send WhatsApp broadcasts." }, 403);
+  // The authenticated user ID is explicitly allow-listed above.
+  // No collectors-table lookup is needed for the Fawzinet administrator.
 
   let body: { phone?: string; message?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
-  let phone = String(body.phone || "").replace(/\D/g, "").replace(/^00/, "");
+  let phone = String(body.phone || "").replace(/\\D/g, "").replace(/^00/, "");
   if (phone.startsWith("0")) phone = "961" + phone.slice(1);
   else if (phone.length === 8) phone = "961" + phone;
   const message = String(body.message || "").trim();
 
-  if (!/^\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
+  if (!/^\\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
   if (!message || message.length > 4096) return json({ error: "نص الرسالة فارغ أو أطول من الحد المسموح." }, 400);
 
   let response: Response;
