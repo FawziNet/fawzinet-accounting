@@ -6,6 +6,7 @@ on:
     branches: [feature/android-app]
     paths:
       - 'www/**'
+      - 'assets/**'
       - 'package.json'
       - 'package-lock.json'
       - 'capacitor.config.ts'
