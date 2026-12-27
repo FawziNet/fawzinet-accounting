@@ -33,7 +33,7 @@ $('saveKey').onclick=()=>{const k=$('pubkey').value.trim();if(!k.startsWith('sb_
 $('signIn').onclick=async()=>{message('جارٍ تسجيل الدخول...');const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){message(error.message);return;}user=data.user;await enterApp();};
 $('logout').onclick=async()=>{await db.auth.signOut();location.reload();};
 async function enterApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');await loadAll();render();}
-$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b)return;page=b.dataset.page;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));render();});
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b)return;page=b.dataset.page;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));render();if(window.matchMedia('(max-width:800px)').matches){document.querySelector('.shell').classList.add('nav-collapsed');$('navToggle').setAttribute('aria-expanded','false');$('navToggle').title='إظهار القائمة';}});
 $('navToggle').onclick=()=>{const shell=document.querySelector('.shell');const collapsed=shell.classList.toggle('nav-collapsed');$('navToggle').setAttribute('aria-expanded',String(!collapsed));$('navToggle').title=collapsed?'إظهار القائمة':'إخفاء القائمة';};
 $('applyDates').onclick=()=>{range={from:$('fromDate').value,to:$('toDate').value};render();};
 $('thisMonth').onclick=()=>{const d=new Date();range={from:new Date(d.getFullYear(),d.getMonth(),1).toISOString().slice(0,10),to:dateNow()};$('fromDate').value=range.from;$('toDate').value=range.to;render();};
