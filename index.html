@@ -114,7 +114,18 @@ async function sendWhatsAppMessage({phone,message,customer=null,source='broadcas
  const cleanPhone=String(phone||'').trim();
  if(!cleanPhone)throw new Error('رقم الهاتف غير موجود.');
  const {data,error}=await db.functions.invoke('send-whatsapp',{body:{phone:cleanPhone,message:String(message||'').trim()}});
- if(error)throw new Error(error.message||'تعذّر الاتصال بخدمة واتساب.');
+ if(error){
+  let detail=error.message||'تعذّر الاتصال بخدمة واتساب.';
+  try{
+   const response=error.context;
+   if(response&&typeof response.clone==='function'){
+    const payload=await response.clone().json();
+    detail=payload.error||payload.message||detail;
+    if(payload.provider_status)detail+=' (رمز مزوّد الخدمة: '+payload.provider_status+')';
+   }
+  }catch(_){}
+  throw new Error(detail);
+ }
  if(!data||data.success!==true||data.accepted!==true)throw new Error(data?.error||'لم تؤكد خدمة واتساب قبول الرسالة.');
  const log={user_id:user.id,customer_id:customer?.id||null,customer_name:customer?.name||null,phone:cleanPhone,message:String(message||''),status:'queued',meta_message_id:data.message_id||data.queued_request_uuid||null,sent_at:new Date().toISOString()};
  const {error:logError}=await db.from('whatsapp_broadcast_logs').insert(log);
