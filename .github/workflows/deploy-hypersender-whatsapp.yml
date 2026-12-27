@@ -23,7 +23,7 @@ jobs:
           version: latest
       - name: Deploy send-whatsapp function
         if: ${{ env.SUPABASE_ACCESS_TOKEN != '' }}
-        run: supabase functions deploy send-whatsapp --project-ref rkwkbxkqxmzycqprunqd
+        run: supabase functions deploy send-whatsapp --project-ref rkwkbxkqxmzycqprunqd --yes
       - name: Explain missing deployment credential
         if: ${{ env.SUPABASE_ACCESS_TOKEN == '' }}
         run: echo "Add SUPABASE_ACCESS_TOKEN in GitHub repository Actions secrets to enable automatic Supabase Edge Function deployment."
