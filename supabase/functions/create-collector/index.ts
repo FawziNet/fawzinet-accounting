@@ -27,16 +27,11 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Only the explicitly configured owner account may provision collector logins.
-  // A normal authenticated user who is not a collector is NOT an administrator.
-  const adminUserIds = new Set([
-    "f4de7792-3589-4882-a033-3791fd4d7a9d",
-    "56fd8685-73dc-434a-84ac-8897467f558c",
-    "741cff89-66fa-45b7-83a2-b37ada8b38ee",
-  ]);
-  if (!adminUserIds.has(caller.id)) {
-    return json({ error: "Only the Fawzinet owner can create collector accounts." }, 403);
-  }
+  // Use the same database-backed administrator check as the application login.
+  // This avoids hard-coded auth user IDs becoming stale when the owner account changes.
+  const { data: isAdmin, error: adminCheckError } = await callerClient.rpc("is_fawzinet_admin");
+  if (adminCheckError) return json({ error: "Could not verify administrator permissions: " + adminCheckError.message }, 500);
+  if (isAdmin !== true) return json({ error: "Only a FawziNet administrator can create collector accounts." }, 403);
 
   const { data: callerCollector, error: roleError } = await admin
     .from("collectors").select("id").eq("auth_user_id", caller.id).maybeSingle();
