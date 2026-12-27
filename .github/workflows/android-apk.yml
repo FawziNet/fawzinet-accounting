@@ -1,4 +1,4 @@
-name: Build F=K Solution Android APK
+name: Build F-K Solution Android APK
 # Trigger build for the latest verified application fixes
 on:
   workflow_dispatch:
@@ -67,6 +67,6 @@ jobs:
         run: npx cap sync android && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: fawzinet-android-debug-apk
+          name: f-k-solution-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
