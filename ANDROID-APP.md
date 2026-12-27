@@ -1,7 +1,7 @@
-# F=K Solution Android app
+# F-K Solution Android app
 
 - App ID: `com.fawzinet.accounting`
-- Display name: `F=K Solution`
+- Display name: `F-K Solution`
 - Web assets: `www/index.html` (snapshot of the current feature branch app)
 - Scottish Fold cat mascot artwork: `assets/shark-logo.svg`
 - Native runtime: Capacitor 7
