@@ -1,0 +1,29 @@
+name: Deploy Hypersender WhatsApp Edge Function
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/hypersender-whatsapp
+    paths:
+      - "supabase/functions/send-whatsapp/**"
+      - ".github/workflows/deploy-hypersender-whatsapp.yml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy send-whatsapp function
+        if: ${{ env.SUPABASE_ACCESS_TOKEN != '' }}
+        run: supabase functions deploy send-whatsapp --project-ref rkwkbxkqxmzycqprunqd --yes
+      - name: Explain missing deployment credential
+        if: ${{ env.SUPABASE_ACCESS_TOKEN == '' }}
+        run: echo "Add SUPABASE_ACCESS_TOKEN in GitHub repository Actions secrets to enable automatic Supabase Edge Function deployment."
