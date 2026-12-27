@@ -1,4 +1,4 @@
-name: Build Fawzinet Android APK
+name: Build F=K Solution Android APK
 # Trigger build for the latest verified application fixes
 on:
   workflow_dispatch:
@@ -46,7 +46,7 @@ jobs:
           printf 'window.FAWZINET_SUPABASE_KEY = %s;\n' "$(node -e 'process.stdout.write(JSON.stringify(process.env.SUPABASE_PUBLISHABLE_KEY))')" > www/supabase-config.js
       - name: Generate Android project
         run: npx cap add android
-      - name: Apply shark mascot as Android launcher icon
+      - name: Apply Scottish Fold cat mascot as Android launcher icon
         run: |
           node <<'NODE'
           const sharp = require('sharp');
