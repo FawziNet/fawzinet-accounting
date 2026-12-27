@@ -277,7 +277,9 @@ window.collectorCollect=async invoiceId=>{
  invoice.status=invoice.amount_paid>=Number(invoice.total)?'paid':'partial';
  const {data:payment,error:paymentError}=await db.from('payments').select('*').eq('id',data.payment_id).single();
  if(paymentError||!payment){alert('تم تسجيل الدفعة وإضافتها إلى محفظتك، لكن تعذّر تحميل نسخة الإيصال للطباعة: '+(paymentError?.message||''));await loadAll();render();return;}
+ const {data:messageResult,error:messageError}=await db.functions.invoke('send-whatsapp',{body:{payment_id:data.payment_id}});
  showReceipt(payment);
+ if(messageError||!messageResult?.accepted)alert('تم تسجيل الدفعة بنجاح، لكن تعذّر إرسال رسالة التأكيد من رقم FawziNet: '+(messageError?.message||messageResult?.error||'لم يؤكد مزوّد واتساب قبول الرسالة')+'\\nالدفعة محفوظة ولم تُلغَ.');
  await loadAll();render();
 };
 
