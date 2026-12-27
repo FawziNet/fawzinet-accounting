@@ -2,6 +2,8 @@ name: Check HTML JavaScript
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 jobs:
   syntax:
     runs-on: ubuntu-latest
