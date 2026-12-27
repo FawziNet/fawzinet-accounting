@@ -221,27 +221,38 @@ function reminderWhatsappUrl(c,key,due){
  const msg=String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
  return 'https://wa.me/'+phone+'?text='+encodeURIComponent(msg);
 }
-window.sendCustomerReminder=(id,key)=>{
+window.sendCustomerReminder=async(id,key)=>{
  const c=cache.customers.find(x=>x.id===id);if(!c)return;
  const due=cache.invoices.filter(v=>v.customer_id===id).reduce((n,v)=>n+Math.max(0,(Number(v.total)||0)-(Number(v.amount_paid)||0)),0);
- const url=reminderWhatsappUrl(c,key,due);if(!url){alert('رقم هاتف المشترك غير موجود في ملفه.');return;}window.open(url,'_blank');
+ const urlPhone=broadcastPhone(c.phone);if(!urlPhone){alert('رقم هاتف المشترك غير موجود أو غير صالح.');return;}
+ const t=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
+ const msg=String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
+ try{const data=await sendViaHypersender(urlPhone,msg);await saveWhatsAppLog(c,urlPhone,msg,'queued',data,null);alert('قبل Hypersender طلب إرسال التذكير إلى '+(c.name||'المشترك')+'.');}
+ catch(e){await saveWhatsAppLog(c,urlPhone,msg,'failed',null,e.message||String(e));alert('فشل إرسال التذكير: '+(e.message||e));}
 };
-window.startBulkReminders=type=>{
- const queue=[],missing=[];reminderRows(type).forEach(({c,due,key})=>{const url=reminderWhatsappUrl(c,key,due);if(!url){missing.push(c.name||'مشترك بلا اسم');return;}queue.push({name:c.name||'مشترك',url});});
+window.startBulkReminders=async type=>{
+ const queue=[],missing=[];reminderRows(type).forEach(({c,due,key})=>{
+  const phone=broadcastPhone(c.phone);if(!phone){missing.push(c.name||'مشترك بلا اسم');return;}
+  const t=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
+  const message=String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
+  queue.push({c,phone,message,due});
+ });
  if(!queue.length){alert('ما في مشتركين ضمن القائمة لديهم رقم هاتف صالح.');return;}
- window._bulkReminderQueue=queue;window._bulkReminderIndex=0;
- let status=$('bulkReminderStatus'),next=$('bulkReminderNext');
- if(!status){const panel=$('content').querySelector('.panel');const div=document.createElement('div');div.id='bulkReminderStatus';div.className='notice';panel.insertBefore(div,panel.children[2]||null);status=div;const nd=document.createElement('div');nd.id='bulkReminderNext';panel.insertBefore(nd,panel.children[3]||null);next=nd;}
- status.textContent='تم تجهيز '+queue.length+' رسالة. أرسل كل رسالة من واتساب ثم ارجع واضغط التالي.'+(missing.length?' تم تخطي '+missing.length+' بلا رقم هاتف.':'');
- if(next)next.innerHTML='<button onclick="openNextBulkReminder()">فتح رسالة '+esc(queue[0].name)+' (1 من '+queue.length+')</button>';
- window.open(queue[0].url,'_blank');
-};
-window.openNextBulkReminder=()=>{
- const q=window._bulkReminderQueue||[],i=Number(window._bulkReminderIndex||0)+1;
- if(i>=q.length){const status=$('bulkReminderStatus'),next=$('bulkReminderNext');if(status)status.textContent='انتهت القائمة. تمت مراجعة وفتح '+q.length+' رسالة واتساب.';if(next)next.innerHTML='';window._bulkReminderQueue=[];window._bulkReminderIndex=0;return;}
- window._bulkReminderIndex=i;window.open(q[i].url,'_blank');
- const next=$('bulkReminderNext');if(next)next.innerHTML=i+1<q.length?'<button onclick="openNextBulkReminder()">التالي: '+esc(q[i+1].name)+' ('+(i+2)+' من '+q.length+')</button>':'<button onclick="openNextBulkReminder()">إنهاء القائمة</button>';
- const status=$('bulkReminderStatus');if(status)status.textContent='تم فتح رسالة '+q[i].name+'. أرسلها من واتساب ثم اضغط التالي.';
+ if(queue.length>100){alert('قائمة التجربة محدودة بـ 100 رسالة يومياً. قسّم القائمة إلى دفعات أصغر.');return;}
+ if(!confirm('سيتم إرسال '+queue.length+' تذكير عبر WhatsApp من رقم FawziNet. نتابع؟'))return;
+ let status=$('bulkReminderStatus');
+ if(!status){const panel=$('content').querySelector('.panel');const div=document.createElement('div');div.id='bulkReminderStatus';div.className='notice';panel.insertBefore(div,panel.children[2]||null);status=div;}
+ const start=document.querySelector('button[onclick="startBulkReminders(\\''+type+'\\')"]');if(start)start.disabled=true;
+ let sent=0,failed=0;
+ for(let i=0;i<queue.length;i++){
+  const x=queue[i];
+  if(status)status.textContent='جارٍ إرسال '+(i+1)+' من '+queue.length+' — '+(x.c.name||'المشترك')+'...';
+  try{const data=await sendViaHypersender(x.phone,x.message);await saveWhatsAppLog(x.c,x.phone,x.message,'queued',data,null);sent++;}
+  catch(e){await saveWhatsAppLog(x.c,x.phone,x.message,'failed',null,e.message||String(e));failed++;}
+ }
+ if(start)start.disabled=false;
+ if(status)status.textContent='انتهى الإرسال: '+sent+' طلبات قبلها Hypersender، '+failed+' فشلت.'+(missing.length?' تم تخطي '+missing.length+' بلا رقم صالح.':'')+' قبول الطلب لا يؤكد التسليم النهائي.';
+ await loadBroadcastHistory();
 };
 
 
@@ -261,6 +272,21 @@ function broadcastPhone(value){
  else if(p.length===8)p='961'+p;
  return p;
 }
+async function sendViaHypersender(phone,message){
+ const {data,error}=await db.functions.invoke('send-whatsapp',{body:{phone,message}});
+ if(error)throw new Error(error.message||'تعذّر الاتصال بخدمة واتساب.');
+ if(!data||data.success!==true)throw new Error(data?.error||'لم يقبل Hypersender الرسالة.');
+ return data;
+}
+async function saveWhatsAppLog(c,phone,message,status,data,errorMessage){
+ const {error}=await db.from('whatsapp_broadcast_logs').insert({
+  customer_id:c?.id||null,customer_name:c?.name||'',phone,message,status,
+  error_message:errorMessage||null,
+  meta_message_id:data?.queued_request_uuid||data?.message_id||null,
+  sent_at:status==='queued'?new Date().toISOString():null
+ });
+ if(error)console.error('WhatsApp log error',error);
+}
 function broadcastMessage(c,balance,subscription){
  const choice=$('bcMessageChoice')?.value||'';
  const values={name:c.name||'',amount:money(balance),subscription:money(subscription),date:new Date().toLocaleDateString('en-GB')};
@@ -275,7 +301,7 @@ function renderBroadcast(container){
  const templateLabels={before:'قبل موعد التحصيل',today:'يوم التحصيل',late:'تذكير بالمبلغ المتأخر'};
  const templateOptions=Object.keys(getReminderTemplates()).map(k=>'<option value="'+esc(k)+'">'+esc(templateLabels[k]||k)+'</option>').join('');
 
- container.innerHTML='<div class="panel"><h3>اختيار طريقة الإرسال والمستلمين</h3><p class="muted">اختار إرسال لمشترك واحد بالاسم أو إرسال جماعي. بعدها اختار القالب بنفسك. ما في قالب بينفرض تلقائياً.</p><div class="notice">ملاحظة Meta: الرسائل النصية الحرة قد تُقبل فقط ضمن نافذة خدمة العملاء المفتوحة (24 ساعة). الإرسال خارجها يتطلب قالباً معتمداً؛ إعداد القوالب مؤجل كما اتفقنا.</div><div class="formgrid">'+
+ container.innerHTML='<div class="panel"><h3>اختيار طريقة الإرسال والمستلمين</h3><p class="muted">اختار إرسال لمشترك واحد بالاسم أو إرسال جماعي. بعدها اختار القالب بنفسك. ما في قالب بينفرض تلقائياً.</p><div class="notice">الإرسال يتم مباشرة من رقم FawziNet عبر Hypersender. ستظهر الرسالة في سجل الإرسال كـ «قيد الإرسال» بعد قبولها من الخدمة؛ هذا لا يعني تأكيد وصولها بعد.</div><div class="formgrid">'+
  '<div><label>طريقة الإرسال</label><select id="bcSendMode" onchange="toggleBroadcastMode()"><option value="group">إرسال جماعي</option><option value="single">مشترك واحد بالاسم</option></select><div id="bcSingleCustomerWrap" class="hidden"><label>ابحث عن المشترك بالاسم أو رقم الهاتف</label><input id="bcSingleCustomerSearch" type="search" autocomplete="off" placeholder="اكتب اسم المشترك أو رقم الهاتف" oninput="searchBroadcastCustomers()" onclick="searchBroadcastCustomers()"><input id="bcSingleCustomer" type="hidden"><div id="bcSingleCustomerResults" class="hidden" style="max-height:220px;overflow:auto;background:#101929;border:1px solid var(--line);border-radius:10px;margin-top:5px"></div></div></div>'+
  '<div id="bcGroupFilters"><label><input id="bcUseDays" type="checkbox" checked style="width:auto;margin-left:7px">تفعيل فلتر يوم التحصيل</label><div class="filters"><div><label>من يوم</label><select id="bcDayFrom">'+reminderDayOptions(1)+'</select></div><div><label>إلى يوم</label><select id="bcDayTo">'+reminderDayOptions(31)+'</select></div></div></div>'+
  '<div><label>أقل رصيد متبقٍ ($)</label><input id="bcMinBalance" type="number" min="1" step="0.01" value="1"></div>'+
@@ -342,7 +368,7 @@ window.renderBroadcastQueue=()=>{
   '<input type="checkbox" class="bcExclude" data-id="'+esc(x.c.id)+'" style="width:auto" onchange="updateBroadcastExclusions()">',
   esc(x.c.name||'—'),esc(x.c.phone||'—'),esc(x.c.collection_day||'—'),money(x.b.subscription),money(x.b.remaining),
   x.b.partial?'جزئي':'—',x.b.overdue?'متأخر':'—',
-  '<a class="button secondary" target="_blank" rel="noopener" href="https://wa.me/'+esc(x.phone)+'?text='+encodeURIComponent(x.message)+'">فتح واتساب والرسالة جاهزة</a> '+
+  '<button onclick="sendBroadcastMessage(\\''+esc(x.c.id)+'\\')">إرسال عبر واتساب</button> '+
   '<button class="secondary" onclick="showBroadcastMessageById(\''+esc(x.c.id)+'\')">معاينة</button> '+
   '<button onclick="markBroadcastSent(\''+esc(x.c.id)+'\')">تم الإرسال</button>'
  ]);
@@ -360,15 +386,22 @@ window.showBroadcastMessageById=id=>{
  $('modalBody').innerHTML='<div style="white-space:pre-wrap;line-height:1.9">'+esc(x.message)+'</div>';
  $('modalSave').style.display='none';$('modal').classList.remove('hidden');
 };
-window.markBroadcastSent=async id=>{
+window.sendBroadcastMessage=async id=>{
  const x=broadcastPreview.find(v=>v.c.id===id);if(!x)return;
- if(!confirm('هل أرسلت رسالة '+(x.c.name||'')+' فعلاً من واتساب؟'))return;
- const {error}=await db.from('whatsapp_broadcast_logs').insert({customer_id:x.c.id,customer_name:x.c.name||'',phone:x.phone,message:x.message,status:'sent',error_message:null,meta_message_id:null,sent_at:new Date().toISOString()});
- if(error){alert('لم أستطع حفظ تأكيد الإرسال: '+error.message+' — سيبقى المشترك بالقائمة.');return;}
- broadcastPreview=broadcastPreview.filter(v=>v.c.id!==id);
- renderBroadcastQueue();
- const status=$('bcSendStatus');if(status)status.textContent='تم تسجيل إرسال '+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'.';
- await loadBroadcastHistory();
+ if(!x.phone){alert('رقم هاتف المشترك غير صالح.');return;}
+ const buttons=[...document.querySelectorAll('#bcQueueTable button')];buttons.forEach(b=>{if(b.getAttribute('onclick')?.includes(id))b.disabled=true;});
+ try{
+  const data=await sendViaHypersender(x.phone,x.message);
+  broadcastPreview=broadcastPreview.filter(v=>v.c.id!==id);
+  await saveWhatsAppLog(x.c,x.phone,x.message,'queued',data,null);
+  renderBroadcastQueue();
+  const status=$('bcSendStatus');if(status)status.textContent='قبل Hypersender طلب الإرسال إلى '+(x.c.name||'المشترك')+'. المتبقي بالقائمة: '+broadcastPreview.length+'. قبول الطلب لا يؤكد التسليم النهائي.';
+  await loadBroadcastHistory();
+ }catch(e){
+  await saveWhatsAppLog(x.c,x.phone,x.message,'failed',null,e.message||String(e));
+  alert('فشل إرسال رسالة '+(x.c.name||'المشترك')+': '+(e.message||e));
+  renderBroadcastQueue();await loadBroadcastHistory();
+ }
 };
 async function loadBroadcastHistory(){
  const host=$('bcHistory');if(!host)return;
@@ -376,7 +409,7 @@ async function loadBroadcastHistory(){
  const {data,error}=await db.from('whatsapp_broadcast_logs').select('customer_name,phone,status,error_message,sent_at,created_at').order('created_at',{ascending:false}).limit(30);
  if(error){host.innerHTML='<div class="notice">سجل الإرسال غير مفعّل بعد. نفّذ ملف supabase/whatsapp_broadcast.sql مرة واحدة في Supabase SQL Editor. ('+esc(error.message)+')</div>';updateBroadcastExclusions();return;}
  broadcastLogReady=true;updateBroadcastExclusions();
- host.innerHTML='<div class="panel"><h3>آخر 30 محاولة إرسال</h3>'+table(['المشترك','الهاتف','الحالة','التفاصيل','التاريخ'],(data||[]).map(x=>[esc(x.customer_name),esc(x.phone),x.status==='sent'?'<span class="pill good">نجاح API</span>':'<span class="pill bad">فشل</span>',esc(x.error_message||'—'),esc(String(x.sent_at||x.created_at||'').replace('T',' ').slice(0,19))]))+'</div>';
+ host.innerHTML='<div class="panel"><h3>آخر 30 محاولة إرسال</h3>'+table(['المشترك','الهاتف','الحالة','التفاصيل','التاريخ'],(data||[]).map(x=>[esc(x.customer_name),esc(x.phone),x.status==='queued'?'<span class="pill good">قُبل الطلب — بانتظار الإرسال</span>':x.status==='sent'?'<span class="pill good">تم التسليم</span>':'<span class="pill bad">فشل</span>',esc(x.error_message||'—'),esc(String(x.sent_at||x.created_at||'').replace('T',' ').slice(0,19))]))+'</div>';
 }
 
 const customerExcelHeaders=['#','المشترك','الحالي','الخدمة','الحالة','اليوزر','يوم التحصيل','الجابي','تاريخ الانتهاء','الرسم','الرصيد','الجوال','الهاتف','الفئة','العنوان','ملاحظاتي','تاريخ آخر جباية','قيمة آخر جباية','Fiber','IPTV','Cablevision Plus'];
@@ -534,8 +567,8 @@ window.importCustomersExcel=async(input)=>{
 
 function receiptInfo(p){const inv=cache.invoices.find(v=>v.id===p.invoice_id);const customer=inv?cache.customers.find(v=>v.id===inv.customer_id):null;return {inv,customer,remaining:inv?Math.max(0,Number(inv.total||0)-Number(inv.amount_paid||0)):0};}
 function receiptMessage(p){const d=receiptInfo(p);return ['FAWZINET — إيصال قبض','رقم الإيصال: '+(p.receipt_number||'—'),'التاريخ: '+String(p.payment_date||'').slice(0,10),'اسم المشترك: '+(d.customer?.name||'—'),'رقم الفاتورة: '+(d.inv?.invoice_number||'—'),'المبلغ المقبوض: '+money(p.amount),'طريقة الدفع: '+(p.method||'—'),'المتبقي على الفاتورة: '+money(d.remaining),'شكراً لتسديدكم.'].join('\n');}
-function showReceipt(p){const d=receiptInfo(p);let phone=String(d.customer?.phone||'').replace(/[^0-9]/g,'').replace(/^00/,'');if(!phone)phone='78946047';let waPhone=phone.startsWith('961')?phone:phone.startsWith('0')?'961'+phone.slice(1):phone.length===8?'961'+phone:phone;window._receiptWa='https://wa.me/'+waPhone+'?text='+encodeURIComponent(receiptMessage(p));$('modalTitle').textContent='إيصال قبض — '+(p.receipt_number||'');$('modalBody').innerHTML='<div id="receiptPrint" style="background:#fff;color:#111;padding:22px;border-radius:8px;direction:rtl;font-family:Arial;line-height:1.9"><h2 style="text-align:center;margin:0">FAWZINET</h2><h3 style="text-align:center">إيصال قبض</h3><p>رقم الإيصال: <b>'+esc(p.receipt_number)+'</b></p><p>التاريخ: '+esc(String(p.payment_date||'').slice(0,10))+'</p><p>اسم المشترك: <b>'+esc(d.customer?.name||'—')+'</b></p><p>رقم الفاتورة: '+esc(d.inv?.invoice_number||'—')+'</p><hr><p>المبلغ المقبوض: <b>'+money(p.amount)+'</b></p><p>طريقة الدفع: '+esc(p.method||'—')+'</p><p>المتبقي على الفاتورة: <b>'+money(d.remaining)+'</b></p><hr><p style="text-align:center">شكراً لتسديدكم</p></div>'+(collectorSession||!String(p.method||'').toLowerCase().includes('wish')?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="printReceipt()">طباعة الإيصال للزبون</button></div>':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button style="background:#16845b" onclick="sendReceiptWhatsApp()">إرسال الإيصال عبر واتساب — 78946047</button></div>')+'';$('modalSave').classList.add('hidden');$('modal').classList.remove('hidden');}
-window.sendReceiptWhatsApp=()=>{if(!window._receiptWa){alert('رقم هاتف المشترك غير متوفر في ملفه');return;}window.open(window._receiptWa,'_blank');};
+function showReceipt(p){window._currentReceiptPayment=p;const d=receiptInfo(p);let phone=String(d.customer?.phone||'').replace(/[^0-9]/g,'').replace(/^00/,'');window._receiptPhone=phone.startsWith('0')?'961'+phone.slice(1):phone.length===8?'961'+phone:phone;window._receiptMessage=receiptMessage(p);window._receiptWa='';$('modalTitle').textContent='إيصال قبض — '+(p.receipt_number||'');$('modalBody').innerHTML='<div id="receiptPrint" style="background:#fff;color:#111;padding:22px;border-radius:8px;direction:rtl;font-family:Arial;line-height:1.9"><h2 style="text-align:center;margin:0">FAWZINET</h2><h3 style="text-align:center">إيصال قبض</h3><p>رقم الإيصال: <b>'+esc(p.receipt_number)+'</b></p><p>التاريخ: '+esc(String(p.payment_date||'').slice(0,10))+'</p><p>اسم المشترك: <b>'+esc(d.customer?.name||'—')+'</b></p><p>رقم الفاتورة: '+esc(d.inv?.invoice_number||'—')+'</p><hr><p>المبلغ المقبوض: <b>'+money(p.amount)+'</b></p><p>طريقة الدفع: '+esc(p.method||'—')+'</p><p>المتبقي على الفاتورة: <b>'+money(d.remaining)+'</b></p><hr><p style="text-align:center">شكراً لتسديدكم</p></div>'+(collectorSession||!String(p.method||'').toLowerCase().includes('wish')?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="printReceipt()">طباعة الإيصال للزبون</button></div>':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button style="background:#16845b" onclick="sendReceiptWhatsApp()">إرسال الإيصال عبر واتساب — 78946047</button></div>')+'';$('modalSave').classList.add('hidden');$('modal').classList.remove('hidden');}
+window.sendReceiptWhatsApp=async()=>{if(!window._receiptPhone){alert('رقم هاتف المشترك غير متوفر في ملفه. لن نرسل الإيصال إلى رقم FawziNet الداخلي.');return;}try{const data=await sendViaHypersender(window._receiptPhone,window._receiptMessage);const {inv,customer}=receiptInfo(window._currentReceiptPayment||{});alert('قبل Hypersender طلب إرسال الإيصال. هذا لا يؤكد وصوله النهائي بعد.');}catch(e){alert('فشل إرسال الإيصال: '+(e.message||e));}};
 window.printReceipt=()=>{const el=$('receiptPrint');if(!el)return;const w=window.open('','_blank','width=600,height=750');if(!w){alert('اسمح بفتح النوافذ المنبثقة للطباعة');return;}w.document.write('<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال قبض</title><style>body{font-family:Arial;padding:24px;color:#111}</style></head><body>'+el.innerHTML+'</body></html>');w.document.close();w.focus();w.print();};
 window.openForm=k=>openModal(k);window.editRecord=async(k,id)=>{const key=({customer:'customers',collector:'collectors',service:'services'})[k];const rec=cache[key]?.find(x=>x.id===id);if(rec)await openModal(k,rec);};
 window.searchCustomers=()=>{customerSearch=$('customerSearchInput')?.value.trim()||'';render();};
