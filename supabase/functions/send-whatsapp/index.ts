@@ -20,16 +20,30 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const hypersenderKey = Deno.env.get("HYPERSENDER_API_KEY");
-  if (!supabaseUrl || !anonKey || !serviceKey || !hypersenderKey) {
-    return json({ error: "WhatsApp integration is not configured on the server." }, 500);
+  const missingSecrets = [
+    !supabaseUrl ? "SUPABASE_URL" : null,
+    !anonKey ? "SUPABASE_ANON_KEY" : null,
+    !serviceKey ? "SUPABASE_SERVICE_ROLE_KEY" : null,
+    !hypersenderKey ? "HYPERSENDER_API_KEY" : null,
+  ].filter(Boolean);
+  if (missingSecrets.length) {
+    console.error("WhatsApp configuration missing:", missingSecrets.join(", "));
+    return json({ error: "WhatsApp integration is missing server configuration.", missing: missingSecrets }, 500);
   }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: { user: caller }, error: authError } = await callerClient.auth.getUser();
-  if (authError || !caller) return json({ error: "Invalid session" }, 401);
+  let callerResult;
+  try {
+    callerResult = await callerClient.auth.getUser();
+  } catch (error) {
+    console.error("WhatsApp auth lookup failed:", error);
+    return json({ error: "Supabase authentication lookup failed.", detail: error instanceof Error ? error.message : String(error), stage: "auth_lookup" }, 500);
+  }
+  const { data: { user: caller }, error: authError } = callerResult;
+  if (authError || !caller) return json({ error: "Invalid session", detail: authError?.message || null, stage: "auth_validation" }, 401);
   if (caller.id !== ADMIN_USER_ID) {
     return json({ error: "Only the Fawzinet administrator can send WhatsApp messages." }, 403);
   }
@@ -37,9 +51,19 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: collector, error: collectorError } = await admin
-    .from("collectors").select("id").eq("auth_user_id", caller.id).maybeSingle();
-  if (collectorError) return json({ error: collectorError.message }, 500);
+  let collectorResult;
+  try {
+    collectorResult = await admin
+      .from("collectors").select("id").eq("auth_user_id", caller.id).maybeSingle();
+  } catch (error) {
+    console.error("WhatsApp collector lookup threw:", error);
+    return json({ error: "Supabase collector lookup failed.", detail: error instanceof Error ? error.message : String(error), stage: "collector_lookup" }, 500);
+  }
+  const { data: collector, error: collectorError } = collectorResult;
+  if (collectorError) {
+    console.error("WhatsApp collector lookup error:", collectorError);
+    return json({ error: "Supabase collector lookup failed.", detail: collectorError.message, code: collectorError.code || null, stage: "collector_lookup" }, 500);
+  }
   if (collector) return json({ error: "Collector accounts cannot send WhatsApp broadcasts." }, 403);
 
   let body: { phone?: string; message?: string } = {};
@@ -53,15 +77,21 @@ Deno.serve(async (req) => {
   if (!/^\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
   if (!message || message.length > 4096) return json({ error: "نص الرسالة فارغ أو أطول من الحد المسموح." }, 400);
 
-  const response = await fetch(`https://app.hypersender.com/api/whatsapp/v2/${INSTANCE_ID}/send-text-safe`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${hypersenderKey}`,
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-    },
-    body: JSON.stringify({ chatId: `${phone}@c.us`, text: message, link_preview: false }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://app.hypersender.com/api/whatsapp/v2/${INSTANCE_ID}/send-text-safe`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${hypersenderKey}`,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({ chatId: `${phone}@c.us`, text: message, link_preview: false }),
+    });
+  } catch (error) {
+    console.error("Hypersender network request failed:", error);
+    return json({ error: "Could not connect to Hypersender.", detail: error instanceof Error ? error.message : String(error), stage: "hypersender_fetch" }, 502);
+  }
 
   const raw = await response.text();
   let result: Record<string, unknown> = {};
