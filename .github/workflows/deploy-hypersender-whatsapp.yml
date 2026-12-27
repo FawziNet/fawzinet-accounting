@@ -1,6 +1,7 @@
 name: Deploy Hypersender WhatsApp Edge Function
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/hypersender-whatsapp
