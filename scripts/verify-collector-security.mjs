@@ -48,4 +48,10 @@ assert.match(provision, /},\s*503\s*\)/,
 assert.doesNotMatch(provision, /f4de7792-3589-4882-a033-3791fd4d7a9d|56fd8685-73dc-434a-84ac-8897467f558c|741cff89-66fa-45b7-83a2-b37ada8b38ee/,
   "Collector provisioning must not rely on hard-coded administrator UUIDs");
 
+
+assert.match(app, /const tableHeads=isPartial\?\[.*?\]:\['اسم المشترك','المتبقي عليهم',''\]/,
+  "Pending must hide phone, invoice count, invoice total, and paid amount while retaining the remaining balance");
+assert.match(app, /map\(g=>isPartial\?\[.*?\]:\[.*?money\(g\.remaining\)/,
+  "Pending rows must contain only subscriber identity, remaining balance, and profile action; Partial rows remain detailed");
+
 console.log("Collector security guard checks passed.");
