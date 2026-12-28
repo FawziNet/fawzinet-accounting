@@ -67,4 +67,20 @@ assert.match(app, /const tableHeads=isPartial\?\[.*?\]:\['اسم المشترك'
 assert.match(app, /map\(g=>isPartial\?\[.*?\]:\[.*?money\(g\.remaining\)/,
   "Pending rows must contain only subscriber identity, remaining balance, and profile action; Partial rows remain detailed");
 
+
+assert.match(app, /if\(k===\\x27payment\\x27\)\{payload\.amount=Number\(payload\.amount\);[\\s\\S]*?if\(!\(payload\.amount>0\)\)[\\s\\S]*?if\(payload\.amount>remaining\)/,
+  "Payment creation must validate a positive amount and reject overpayment against the outstanding invoice balance");
+assert.match(app, /payload\.receipt_number=\\x27REC-\\x27\+Date\.now\(\)\.toString\(\)\.slice\(-8\)/,
+  "Every saved payment must receive a receipt reference");
+assert.match(app, /\(\{service:\\x27services\\x27,invoice:\\x27invoices\\x27,payment:\\x27payments\\x27,expense:\\x27expenses\\x27\}\)\[k\]\)\.insert\(payload\)/,
+  "Payment records must be inserted into the authoritative payments table");
+assert.match(app, /if\(k===\\x27payment\\x27&&savedPayment\)\{showReceipt\(savedPayment,null\);\}/,
+  "A confirmed payment insert must open its receipt view");
+assert.match(app, /function receiptInfo\(p\)\{const inv=cache\.invoices\.find\(v=>v\.id===p\.invoice_id\)/,
+  "Receipt details must be derived from the saved payment and its invoice");
+assert.doesNotMatch(app, /from\(\\x27receipts\\x27\)\.insert\(/,
+  "The browser must not create a second independent receipt ledger alongside payments");
+assert.match(app, /delete payload\.total;delete payload\.subscription_months;/,
+  "Invoice inserts must omit the database-generated total column");
+
 console.log("Collector security guard checks passed.");
