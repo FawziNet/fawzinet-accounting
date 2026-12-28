@@ -1,0 +1,28 @@
+name: Collector security guard
+on:
+  push:
+    branches: [main, feature/collector-management-permissions]
+    paths:
+      - "supabase/collectors.sql"
+      - "supabase/collector_permissions.sql"
+      - "supabase/functions/create-collector/**"
+      - "scripts/verify-collector-security.mjs"
+      - ".github/workflows/collector-security.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/collectors.sql"
+      - "supabase/collector_permissions.sql"
+      - "supabase/functions/create-collector/**"
+      - "scripts/verify-collector-security.mjs"
+      - ".github/workflows/collector-security.yml"
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify collector security guardrails
+        run: node scripts/verify-collector-security.mjs
