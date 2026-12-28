@@ -43,11 +43,36 @@ Deno.serve(async (req) => {
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
   const role = String(body.role || "collector");
+  const permissionKeys = [
+    "view_only_due_invoices",
+    "view_dashboard_values",
+    "can_create_invoice",
+    "allow_partial_collect",
+    "can_create_invoice_with_auto_renew",
+    "can_view_transactions_mobile",
+    "is_super_collector",
+  ] as const;
+  const permissionsInput = body.permissions === undefined ? {} : body.permissions;
+  if (!permissionsInput || typeof permissionsInput !== "object" || Array.isArray(permissionsInput)) {
+    return json({ error: "Collector permissions must be an object of boolean switches." }, 400);
+  }
+  const suppliedKeys = Object.keys(permissionsInput as Record<string, unknown>);
+  if (suppliedKeys.some((key) => !permissionKeys.includes(key as typeof permissionKeys[number]))) {
+    return json({ error: "Unknown collector permission supplied." }, 400);
+  }
+  const permissions: Record<string, boolean> = {};
+  for (const key of permissionKeys) {
+    const value = (permissionsInput as Record<string, unknown>)[key];
+    if (value !== undefined && typeof value !== "boolean") {
+      return json({ error: "Permission " + key + " must be boolean." }, 400);
+    }
+    permissions[key] = value === true;
+  }
   if (name.length < 2 || name.length > 120) return json({ error: "Collector name must contain 2 to 120 characters." }, 400);
-  if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: "A valid login email is required." }, 400);
+  if (!/^\\S+@\\S+\\.\\S+$/.test(email)) return json({ error: "A valid login email is required." }, 400);
   if (password.length < 8 || password.length > 128) return json({ error: "Password must contain 8 to 128 characters." }, 400);
-  if (role !== "collector") {
-    return json({ error: "Only Collector accounts may be created until supervisor permissions are implemented." }, 400);
+  if (role !== "collector" && role !== "collector_supervisor") {
+    return json({ error: "Only Collector or Collector Supervisor accounts may be created." }, 400);
   }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -67,7 +92,7 @@ Deno.serve(async (req) => {
     p_phone: phone || null,
     p_login_email: email,
     p_role: role,
-    p_permissions: null,
+    p_permissions: permissions,
   });
 
   if (linkError || !collectorId) {
@@ -84,7 +109,7 @@ Deno.serve(async (req) => {
     }, denied ? 403 : 400);
   }
 
-  return json({ success: true, collector_id: collectorId, email, role });
+  return json({ success: true, collector_id: collectorId, email, role, permissions });
 });
 
 function json(body: unknown, status = 200) {
