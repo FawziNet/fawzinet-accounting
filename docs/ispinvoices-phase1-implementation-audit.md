@@ -66,6 +66,25 @@ The current app's `loadAll()` reads all rows from the listed operational tables 
 8. Run negative tests for cross-company reads/writes and all seven collector permissions.
 9. Prepare a separate production migration, backup, rollback plan, and rollout checklist. Production changes require explicit approval.
 
+## Follow-up billing and receipt source review — 2026-12-28
+
+A second read of the current feature-branch payment flow confirms:
+
+- The payment form limits the amount to a positive value no greater than the outstanding balance calculated from the browser cache.
+- A payment is inserted into `payments`; the UI does not create a second row in `receipts`.
+- The invoice payment trigger remains the intended authority for `invoices.amount_paid` and `status`; the browser does not write those fields.
+- After the payment insert succeeds, the app reloads its data and opens a receipt view with a print action. WhatsApp remains a separate user-initiated action.
+- Invoice creation removes the generated `total` field from the insert payload and supplies the source subtotal/discount/fee fields instead.
+
+### Remaining billing risks — not yet fixed
+
+1. The outstanding-balance validation is browser-side and uses cached invoice values. Two simultaneous collectors, or a stale browser session, could both pass the check. A server/database-side transaction guard must prevent over-collection and be tested under concurrent inserts before enabling multi-user collection.
+2. Receipt references are currently generated from the last eight digits of `Date.now()`. This is not a robust uniqueness strategy for simultaneous payment inserts. Introduce a database-generated, company-scoped unique receipt number in the reviewed billing migration.
+3. The payment form's displayed receipt is generated from the payment row and invoice cache; the legacy `receipts` table remains unused by this flow. Preserve it until historical rows and relationships are fully reconciled.
+4. These checks establish source-code behavior only. They do not prove that live triggers, grants, RLS, or concurrent payment behavior are correct.
+
+The feature-branch guard script now contains static assertions for positive/within-balance payment validation, payment-table insertion, receipt display, no duplicate receipt-ledger insert, and omission of generated `invoices.total`. CI execution for the latest commit has not yet been confirmed.
+
 ## Not done in this phase
 
 - No migration file intended for execution has been created.
