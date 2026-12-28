@@ -74,6 +74,20 @@ begin
   end;
 end $$;
 
+-- A company admin cannot use collector provisioning to create another admin or platform owner.
+do $role_escalation_test$
+begin
+  begin
+    perform public.create_company_collector(
+      'f4de7792-3589-4882-a033-3791fd4d7a9d',
+      'Forbidden Admin','+96170111111','fkawekji@gmail.com','company_admin',null
+    );
+    raise exception 'Company admin unexpectedly created another admin';
+  exception when raise_exception then
+    if sqlerrm='Company admin unexpectedly created another admin' then raise; end if;
+  end;
+end $role_escalation_test$;
+
 -- Collector accounts are created through the same company-admin-only RPC used by the Edge Function.
 reset role;
 insert into auth.users(id,email,email_confirmed_at)
