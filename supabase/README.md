@@ -22,4 +22,8 @@ These files were disabled on the development branch to prevent accidental execut
 
 The WhatsApp Edge Function is still FawziNet-specific and must not be reused for another ISP. Sender credentials and Wish Money payment phone numbers must remain separate company settings.
 
+## Billing table privilege note
+
+`security_hardening_billing_grants.sql` revokes `TRUNCATE` and `TRIGGER` from `anon`, `authenticated`, **and `service_role`** on `invoices` and `payments`. This was applied manually to the live project and reported successful. The change does not alter payment rows or existing DML grants, but removing explicit `TRIGGER`/`TRUNCATE` privileges from `service_role` must be checked against any server-side maintenance or migration workflow that may rely on them. Do not restore these privileges blindly; verify the exact workflow and grant only what is required.
+
 No SQL in this repository should be assumed safe to apply to production merely because it is committed to a feature branch.
