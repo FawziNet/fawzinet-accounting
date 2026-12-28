@@ -369,7 +369,7 @@ begin
     raise exception 'Company Admin permission required to create collectors';
   end if;
   if p_new_user_id is null then raise exception 'New Auth user ID is required'; end if;
-  if p_role not in ('collector','collector_supervisor') then
+  if p_role is null or p_role not in ('collector','collector_supervisor') then
     raise exception 'Only Collector or Collector Supervisor accounts may be created';
   end if;
   if p_name is null or length(btrim(p_name)) not between 2 and 120 then
