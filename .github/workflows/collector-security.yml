@@ -8,6 +8,8 @@ on:
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
+      - "supabase/review/company_tenancy_phase1.sql"
+      - "docs/company-tenancy-phase1.md"
       - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - ".github/workflows/collector-security.yml"
   pull_request:
@@ -30,3 +32,5 @@ jobs:
           node-version: 20
       - name: Verify collector security guardrails
         run: node scripts/verify-collector-security.mjs
+      - name: Verify company tenancy Phase 1 review guard
+        run: node scripts/verify-company-tenancy-phase1.mjs
