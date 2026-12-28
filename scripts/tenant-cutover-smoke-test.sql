@@ -73,6 +73,44 @@ begin
   end;
 end $$;
 
+-- Collector accounts are isolated to their assigned customers and due invoices.
+-- Seed a real collector as the trusted database owner, then test as that Auth user.
+reset role;
+insert into public.collectors(company_id,name,auth_user_id,is_active)
+values (:'second_company_id'::uuid,'Second ISP Collector','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+insert into private.company_memberships(company_id,user_id,role,is_active)
+values (:'second_company_id'::uuid,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','collector',true);
+insert into public.customers(company_id,name,collector_id)
+values (:'second_company_id'::uuid,'Assigned Second ISP Customer',
+  (select id from public.collectors where auth_user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'));
+insert into public.invoices(company_id,invoice_number,customer_id,subtotal)
+values (:'second_company_id'::uuid,'SECOND-ISP-001',
+  (select id from public.customers where name='Assigned Second ISP Customer'),30);
+set role authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+do $
+begin
+  if (select count(*) from public.customers) <> 1 then
+    raise exception 'Collector must see only their assigned customer';
+  end if;
+  if (select count(*) from public.invoices) <> 1 then
+    raise exception 'Collector must see only their assigned unpaid invoice';
+  end if;
+  if (select count(*) from public.services) <> 0 then
+    raise exception 'Collector must not see another ISP services';
+  end if;
+  if (select count(*) from public.customers where name='FawziNet Customer') <> 0 then
+    raise exception 'Collector can see FawziNet customer data';
+  end if;
+end $;
+update public.customers set notes='unauthorized edit' where name='Assigned Second ISP Customer';
+do $
+begin
+  if exists(select 1 from public.customers where notes='unauthorized edit') then
+    raise exception 'Collector unexpectedly updated customer data';
+  end if;
+end $;
+
 -- Platform owner must explicitly open a reason-recorded support session to inspect another ISP.
 select set_config('request.jwt.claim.sub','f4de7792-3589-4882-a033-3791fd4d7a9d',false);
 select private.platform_start_support_session(:'second_company_id'::uuid,'Automated isolation smoke test support session');
