@@ -74,8 +74,16 @@ assert.match(tenancyCutover, /create or replace function public\.create_company_
   "The tenant cutover must provide a server-side collector provisioning RPC");
 assert.match(tenancyCutover, /m.user_id=p_actor_user_id and m.is_active and m.role='company_admin'/,
   "Only the authenticated company admin identity may provision collectors through the server boundary");
-assert.match(tenancyCutover, /p_role is null or p_role <> 'collector'/,
-  "Collector provisioning must reject company-admin and platform-admin role escalation");
+assert.match(tenancyCutover, /p_role not in \\('collector','collector_supervisor'\\)/,
+  "Collector provisioning may create only Collector or company-scoped Collector Supervisor roles");
+assert.match(tenancyCutover, /Exactly the seven approved boolean switches|Collector permissions must contain exactly the seven approved boolean switches/,
+  "Collector provisioning must validate the seven independent boolean switches");
+assert.match(tenancyCutover, /create or replace function public\\.company_admin_list_collectors/);
+assert.match(tenancyCutover, /create or replace function public\\.company_admin_update_collector/);
+assert.match(provision, /role !== "collector" && role !== "collector_supervisor"/,
+  "Edge Function must allow only the two company-scoped collector roles");
+assert.match(provision, /p_permissions: permissions/,
+  "Edge Function must pass the validated seven switches to the server RPC");
 assert.match(tenancyCutover, /insert into private\.company_memberships\(company_id,user_id,role,is_active,permissions\)/,
   "Collector provisioning must create a company-scoped membership");
 assert.match(tenancyCutover, /insert into public\.collectors\(company_id,name,phone,is_active,auth_user_id,login_email\)/,
