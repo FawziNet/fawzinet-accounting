@@ -52,3 +52,17 @@ The browser UI still needs a company-aware Platform Super Admin company-creation
 6. Refactor and test both Edge Functions and all browser queries before changing production.
 
 **Important:** Passing the static GitHub guard only verifies that the draft retains its security invariants. It does not execute PostgreSQL or prove the migration safe.
+
+## Non-negotiable customer-data preservation gate (owner instruction, 2026-12-28)
+
+The owner has explicitly prohibited modifying, deleting, moving, or changing any subscriber/customer record or any linked subscription, invoice, payment, or receipt data.
+
+Accordingly:
+- A customer-only export is not a complete database backup and does not authorize a production cutover.
+- The current draft's addition/backfill of `company_id` on existing customer and related business rows counts as modifying those records, even if names, phones, and prices are preserved. **That step is not authorized for production in its current form.**
+- Before any production work, obtain and verify a complete recoverable backup covering the schema and all business tables, including customers, customer_services, invoices, invoice_items, payments, receipts, expenses, collectors, wallet transactions, and WhatsApp logs.
+- Redesign tenant ownership so that no existing customer or financial row is updated, deleted, moved, or rewritten. If a sidecar ownership map or future-write-only model cannot provide complete RLS, foreign-key, and API isolation, stop and report the blocker rather than weakening security.
+- No production SQL, RLS/policy change, Auth change, Edge Function deployment, or merge is permitted until the owner explicitly approves a reviewed plan that proves the preservation requirement.
+- The disposable PostgreSQL CI fixture is synthetic and does not constitute a production backup or a full Supabase staging test.
+
+This gate supersedes any earlier wording in this document that could be read as permission to backfill or update existing production customer rows.
