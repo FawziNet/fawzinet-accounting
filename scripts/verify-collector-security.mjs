@@ -23,6 +23,9 @@ assert.match(app, /value:\x27Wish Money\x27,label:\x27Wish Money — إيصال 
   "Wish Money payment must keep receipt actions optional");
 assert.doesNotMatch(app, /update\(\{\s*amount_paid/,
   "Browser must not compete with the database payment trigger for invoice totals");
+assert.match(app, /status:'queued',meta_message_id:data\.message_id\|\|data\.queued_request_uuid\|\|null,sent_at:null/,
+  "Hypersender queue acceptance must not be recorded as a sent timestamp");
+
 assert.match(app, /let modalSaving=false;[\s\S]*?if\(modalSaving\)return[;\s\S]*?saveButton\.disabled=true[;\s\S]*?finally\{modalSaving=false;saveButton\.disabled=false;/,
   "Modal save must prevent repeated taps while an asynchronous save is in progress");
 
