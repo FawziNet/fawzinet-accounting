@@ -62,7 +62,7 @@ assert.match(provision, /caller\.auth\.getUser\(\)/,
   "Collector provisioning must authenticate the caller from the bearer token");
 assert.match(provision, /admin\.auth\.admin\.createUser/,
   "Auth user creation must use the server-side Admin API");
-assert.match(provision, /caller\.rpc\("create_company_collector"/,
+assert.match(provision, /admin\\.rpc\\("create_company_collector"/,
   "Collector membership and company link must be created through the authorized database RPC");
 assert.match(provision, /Company ID must not be supplied by the browser/,
   "Collector provisioning must not trust a browser-supplied company ID");
