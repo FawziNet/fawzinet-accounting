@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "scripts/verify-collector-security.mjs"
+      - "scripts/verify-company-tenancy-phase1.mjs"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
