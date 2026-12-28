@@ -130,7 +130,8 @@ create table public.whatsapp_broadcast_logs (
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('f4de7792-3589-4882-a033-3791fd4d7a9d','fkawekji@gmail.com',now()),
- ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','second-admin@example.test',now());
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','second-admin@example.test',now()),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','second-collector@example.test',now());
 
 insert into public.collectors(id,name,is_active)
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','FawziNet Collector',true);
