@@ -1,5 +1,8 @@
 \set ON_ERROR_STOP on
 
+-- Explicitly authorize these review scripts only inside this disposable CI database.
+select set_config('app.allow_disposable_tenant_cutover','true',false);
+
 -- Run Phase 1 foundation and the company isolation cutover against this disposable DB.
 \i supabase/review/company_tenancy_phase1.sql
 \i supabase/review/company_tenancy_cutover.sql
