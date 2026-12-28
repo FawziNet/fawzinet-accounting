@@ -40,7 +40,7 @@ end $$;
 
 -- Backfill the existing single-tenant records without changing their business data.
 do $$
-declare t text; v_company uuid;
+declare t text; v_company uuid; v_mismatch bigint;
 begin
   select company_id into strict v_company from _fawzinet_tenant_bootstrap;
   foreach t in array array[
@@ -51,8 +51,8 @@ begin
     execute format('update public.%I set company_id=$1 where company_id is null',t)
       using v_company;
     execute format('select count(*) from public.%I where company_id is distinct from $1',t)
-      into strict t using v_company;
-    if t::bigint <> 0 then
+      into strict v_mismatch using v_company;
+    if v_mismatch <> 0 then
       raise exception 'Tenant backfill mismatch detected; rolling back';
     end if;
   end loop;
