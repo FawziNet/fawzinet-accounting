@@ -77,3 +77,10 @@ The current app's `loadAll()` reads all rows from the listed operational tables 
 ## Company contact and Wish Money number — confirmed requirement
 
 During company creation/editing, collect the company's own Wish Money payment phone number. Store it on the company profile (recommended `companies.wish_money_phone`) and resolve it server-side when rendering approved payment/reminder templates. IssaNet customers must see IssaNet's number; FawziNet customers must see FawziNet's number. This is distinct from the WhatsApp sender/provider account and credentials. Never fall back to another company's number. Normalize and validate the number and audit changes.
+
+
+## Next required database evidence
+
+A SELECT-only inventory script is now available at `docs/supabase-readonly-inventory.sql`. It collects schemas/relations, columns, constraints, indexes, RLS policies, grants, triggers, routine metadata, Storage bucket/policy metadata, and payment/receipt counts and relationship checks. It does not read secrets or modify data.
+
+The live database inventory cannot be completed from repository access alone. Run the script in the Supabase SQL Editor against the intended development Supabase project and provide the result sets before any executable tenant migration is written. If the Storage section errors because the Storage schema is unavailable, report that separately; do not replace it with assumptions.
