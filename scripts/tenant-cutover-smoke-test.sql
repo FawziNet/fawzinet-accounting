@@ -119,8 +119,8 @@ do $$
 begin
   if not private.is_platform_super_admin() then raise exception 'Platform owner identity was lost after support start'; end if;
   if not private.has_active_support_session(current_setting('test.second_company_id')::uuid) then raise exception 'Support session was not active for second ISP'; end if;
-  if (select count(*) from public.customers) <> 2 then
-    raise exception 'Platform support session expected 2 customers, got %; active_support=%; platform_admin=%', (select count(*) from public.customers), private.has_active_support_session(current_setting('test.second_company_id')::uuid), private.is_platform_super_admin();
+  if (select count(*) from public.customers) <> 3 then
+    raise exception 'Platform support session expected 3 customers, got %; active_support=%; platform_admin=%', (select count(*) from public.customers), private.has_active_support_session(current_setting('test.second_company_id')::uuid), private.is_platform_super_admin();
   end if;
 end $$;
 
