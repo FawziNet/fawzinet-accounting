@@ -116,8 +116,10 @@ select set_config('request.jwt.claim.sub','f4de7792-3589-4882-a033-3791fd4d7a9d'
 select private.platform_start_support_session(:'second_company_id'::uuid,'Automated isolation smoke test support session');
 do $$
 begin
+  if not private.is_platform_super_admin() then raise exception 'Platform owner identity was lost after support start'; end if;
+  if not private.has_active_support_session(:'second_company_id'::uuid) then raise exception 'Support session was not active for second ISP'; end if;
   if (select count(*) from public.customers) <> 2 then
-    raise exception 'Platform support session should expose exactly the two tenant customers';
+    raise exception 'Platform support session expected 2 customers, got %; active_support=%; platform_admin=%', (select count(*) from public.customers), private.has_active_support_session(:'second_company_id'::uuid), private.is_platform_super_admin();
   end if;
 end $$;
 
