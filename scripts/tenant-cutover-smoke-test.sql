@@ -7,6 +7,8 @@
 -- Capture stable IDs before switching to authenticated callers.
 select id as fawzinet_company_id from private.companies where slug='fawzinet' \gset
 select id as fawzinet_customer_id from public.customers where name='FawziNet Customer' \gset
+select set_config('test.fawzinet_company_id', :'fawzinet_company_id', false);
+select set_config('test.fawzinet_customer_id', :'fawzinet_customer_id', false);
 
 -- Owner can see only the original FawziNet customer before opening support.
 select set_config('request.jwt.claim.sub','f4de7792-3589-4882-a033-3791fd4d7a9d',false);
