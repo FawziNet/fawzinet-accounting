@@ -261,17 +261,17 @@ async function sendWhatsAppMessage({phone,message,customer=null,source='broadcas
  return data;
 }
 const reminderDefaults={
-  before:'مرحباً {name}، نذكّركم بأن موعد تسديد اشتراك الإنترنت قريب. قيمة الاشتراك: {amount}. يرجى تسديد المبلغ عبر Wish Money على الرقم 78946047. نشكر تعاونكم.',
-  today:'مرحباً {name}، نذكّركم بأن اليوم موعد تسديد اشتراككم الشهري. المبلغ المستحق: {amount}. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.',
-  late:'مرحباً {name}، نود تذكيركم بوجود مبلغ مستحق قدره {amount} على اشتراككم. يرجى تسديده عبر Wish Money على الرقم 78946047 لتفادي انقطاع الخدمة. نشكر تعاونكم.'
+  before:'مرحباً {name}، نذكّركم بأن موعد تسديد اشتراك الإنترنت قريب. قيمة الاشتراك: {amount}. يرجى تسديد المبلغ عبر Wish Money على الرقم {wish_money_phone}. نشكر تعاونكم.',
+  today:'مرحباً {name}، نذكّركم بأن اليوم موعد تسديد اشتراككم الشهري. المبلغ المستحق: {amount}. يرجى التسديد عبر Wish Money على الرقم {wish_money_phone}. نشكر تعاونكم.',
+  late:'مرحباً {name}، نود تذكيركم بوجود مبلغ مستحق قدره {amount} على اشتراككم. يرجى تسديده عبر Wish Money على الرقم {wish_money_phone} لتفادي انقطاع الخدمة. نشكر تعاونكم.'
 };
 function getReminderTemplates(){
  let saved={};try{saved=JSON.parse(localStorage.getItem('fawzinet_reminder_templates')||'{}')||{};}catch(e){}
  const result={...reminderDefaults,...saved};
- const payment='يرجى التسديد عبر Wish Money على الرقم 78946047.';
+ const payment='يرجى التسديد عبر Wish Money على الرقم {wish_money_phone}.';
  return Object.fromEntries(Object.entries(result).map(([key,value])=>{
-  let msg=String(value||'');
-  if(!msg.includes('78946047'))msg=msg.replace(/\s*(?:نشكر تعاونكم\.?|شكراً[^.]*\.?)*\s*$/,'').trim()+' '+payment;
+  let msg=String(value||'').replace(/(Wish Money على الرقم\\s*)\\d+/g,'$1{wish_money_phone}');
+  if(!msg.includes('{wish_money_phone}'))msg=msg.replace(/\s*(?:نشكر تعاونكم\.?|شكراً[^.]*\.?)*\s*$/,'').trim()+' '+payment;
   if(!/نشكر تعاونكم/.test(msg))msg+=' نشكر تعاونكم.';
   return [key,msg.trim()];
  }));
@@ -350,9 +350,10 @@ window.saveReminderTemplates=()=>{
 };
 function reminderMessage(c,key,due){
  const t=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
- return String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date);
+ return String(t[key]||t.late).replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',date).replaceAll('{wish_money_phone}',companySettings?.wish_money_phone||'');
 }
 window.sendCustomerReminder=async(id,key)=>{
+ if(!companySettings?.wish_money_phone){alert('لم يتم تحديد رقم Wish Money لهذه الشركة. افتح إعدادات الشركة قبل إرسال التذكيرات.');return;}
  const c=cache.customers.find(x=>x.id===id);if(!c||c.is_active===false)return;
  const unpaid=cache.invoices.filter(v=>v.customer_id===id).filter(v=>{const total=Number(v.total)||0,paid=Number(v.amount_paid)||0;return paid<=0&&total-paid>0;});
  if(!unpaid.length){alert('لن تُرسل رسالة: هذا المشترك لا يملك فاتورة Pending غير مدفوعة.');return;}
@@ -361,6 +362,7 @@ window.sendCustomerReminder=async(id,key)=>{
  catch(e){alert('تعذّر إرسال التذكير: '+(e.message||e));}
 };
 window.startBulkReminders=async type=>{
+ if(!companySettings?.wish_money_phone){alert('لم يتم تحديد رقم Wish Money لهذه الشركة. افتح إعدادات الشركة قبل إرسال التذكيرات.');return;}
  if(type!=='pending'){alert('الإرسال الجماعي متاح فقط لقائمة Pending غير المدفوعة.');return;}
  const rows=reminderRows('pending');if(!rows.length){alert('لا توجد تذكيرات ضمن النطاق المحدد.');return;}
  if(!confirm('تأكيد إرسال '+rows.length+' تذكيراً عبر واتساب؟'))return;
