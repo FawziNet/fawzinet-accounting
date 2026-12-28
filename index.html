@@ -217,52 +217,6 @@ async function sendWhatsAppMessage({phone,message,customer=null,source='broadcas
  if(logError)console.warn('WhatsApp accepted but log insert failed:',logError.message);
  return data;
 }
-let broadcastSearch='';
-let broadcastDayFrom=1,broadcastDayTo=31;
-window._broadcastSelected=new Set();
-window.applyBroadcastDayFilter=()=>{const from=Number($('broadcastDayFrom')?.value),to=Number($('broadcastDayTo')?.value);if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to){alert('اختار نطاقاً صحيحاً لأيام التحصيل.');return;}broadcastDayFrom=from;broadcastDayTo=to;window._broadcastSelected=new Set([...window._broadcastSelected].filter(id=>broadcastEligibleCustomers().some(c=>c.id===id)));$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();const b=$('broadcastSend');if(b)b.disabled=!broadcastSelectedCustomers().length;};
-function broadcastDayOptions(selected){return Array.from({length:31},(_,i)=>i+1).map(d=>'<option value="'+d+'" '+(d===selected?'selected':'')+'>'+d+'</option>').join('');}
-function broadcastEligibleCustomers(){return cache.customers.filter(c=>c.is_active!==false&&!!String(c.phone||'').trim()&&customerOutstanding(c.id)>0&&Number(c.collection_day)>=broadcastDayFrom&&Number(c.collection_day)<=broadcastDayTo);}
-function broadcastSelectedCustomers(){const eligible=broadcastEligibleCustomers(),ids=new Set(eligible.map(c=>c.id));for(const id of [...window._broadcastSelected])if(!ids.has(id))window._broadcastSelected.delete(id);return eligible.filter(c=>window._broadcastSelected.has(c.id));}
-function broadcastSummaryHtml(){const selected=broadcastSelectedCustomers(),due=selected.reduce((n,c)=>n+customerOutstanding(c.id),0),overdue=selected.reduce((n,c)=>n+customerOverdue(c.id),0);return '<div id="broadcastSummary" class="cards" style="margin:12px 0">'+card('الزبائن المحددون',selected.length,'red')+card('عدد الرسائل',selected.length)+card('قيمة المستحقات',money(due),'red')+card('قيمة المتأخرات',money(overdue),'red')+'</div>';}
-function refreshBroadcastSummary(){const el=$('broadcastSummary');if(el)el.outerHTML=broadcastSummaryHtml();}
-function broadcastCustomerList(){const term=broadcastSearch.toLocaleLowerCase('ar');const matches=broadcastEligibleCustomers().filter(c=>!term||[c.name,c.phone,c.address].some(v=>String(v||'').toLocaleLowerCase('ar').includes(term)));return '<div style="max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px">'+(matches.length?matches.map(c=>'<label style="display:flex;align-items:center;gap:9px;padding:8px;border-bottom:1px solid var(--line);color:#fff"><input type="checkbox" style="width:auto" '+(window._broadcastSelected.has(c.id)?'checked':'')+' onchange="toggleBroadcastCustomer(\''+c.id+'\',this.checked)"><span>'+esc(c.name)+'</span><span class="muted">'+esc(c.phone||'بلا رقم')+'</span><span style="margin-right:auto;font-weight:bold">'+money(customerOutstanding(c.id))+'</span></label>').join(''):'<div class="empty">لا يوجد مشتركون عليهم مبالغ مستحقة ولديهم رقم هاتف</div>')+'</div><p class="muted">المحدد: '+broadcastSelectedCustomers().length+' زبوناً من '+matches.length+' مستحقين ظاهرين.</p>';}
-function renderWhatsAppBroadcast(container){title('WhatsApp Broadcast');broadcastSelectedCustomers();container.innerHTML='<div class="panel"><h3>إرسال رسالة واتساب</h3><p class="muted">تظهر هنا المشتركين الفعّالين الذين لديهم رصيد مستحق ورقم هاتف، ضمن أيام التحصيل المختارة. المشترك الذي سدّد بالكامل لا يظهر.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><div style="flex:1;min-width:120px"><label>من يوم التحصيل</label><select id="broadcastDayFrom" onchange="applyBroadcastDayFilter()">'+broadcastDayOptions(broadcastDayFrom)+'</select></div><div style="flex:1;min-width:120px"><label>إلى يوم التحصيل</label><select id="broadcastDayTo" onchange="applyBroadcastDayFilter()">'+broadcastDayOptions(broadcastDayTo)+'</select></div></div><label>بحث عن مشترك بالاسم أو رقم الهاتف</label><input id="broadcastSearch" placeholder="اكتب اسم المشترك أو رقم الهاتف" value="'+esc(broadcastSearch)+'" oninput="filterBroadcastCustomers()"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="secondary" onclick="selectVisibleBroadcast(true)">تحديد الظاهرين</button><button class="secondary" onclick="selectVisibleBroadcast(false)">إلغاء تحديد الظاهرين</button><button class="secondary" onclick="clearBroadcastSelection()">مسح التحديد</button></div><div id="broadcastCustomerList">'+broadcastCustomerList()+'</div>'+broadcastSummaryHtml()+'<label>اختيار قالب الرسالة</label><select id="broadcastTemplate" onchange="applyBroadcastTemplate()"><option value="before">تذكير قبل موعد التحصيل</option><option value="today">تذكير يوم التحصيل</option><option value="late">تذكير بمبلغ متأخر</option><option value="custom">رسالة مخصصة</option></select><label>نص الرسالة</label><textarea id="broadcastMessage" rows="5">'+esc(getReminderTemplates().before)+'</textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="broadcastSend" onclick="sendBroadcastMessages()" '+(broadcastSelectedCustomers().length?'':'disabled')+'>إرسال المحددين عبر واتساب</button><button class="secondary" onclick="testWhatsAppConnection()">اختبار الاتصال على رقم FawziNet</button></div><div id="broadcastStatus" class="muted" style="margin-top:12px"></div></div><div class="panel" style="margin-top:14px"><h3>آخر عمليات واتساب</h3>'+table(['المشترك','الهاتف','الحالة','التاريخ'],cache.whatsapp_broadcast_logs.slice(0,20).map(x=>[esc(x.customer_name||'—'),esc(x.phone||'—'),x.status==='queued'?'<span class="pill good">قُبل للإرسال</span>':x.status==='failed'?'<span class="pill bad">فشل</span>':esc(x.status),esc(String(x.created_at||'').slice(0,16).replace('T',' '))]))+'</div>';}
-window.filterBroadcastCustomers=()=>{broadcastSearch=$('broadcastSearch')?.value||'';$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();};
-window.toggleBroadcastCustomer=(id,checked)=>{if(checked&&broadcastEligibleCustomers().some(c=>c.id===id))window._broadcastSelected.add(id);else window._broadcastSelected.delete(id);$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();const b=$('broadcastSend');if(b)b.disabled=!broadcastSelectedCustomers().length;};
-window.selectVisibleBroadcast=checked=>{const term=String($('broadcastSearch')?.value||'').toLocaleLowerCase('ar');broadcastEligibleCustomers().filter(c=>!term||[c.name,c.phone,c.address].some(v=>String(v||'').toLocaleLowerCase('ar').includes(term))).forEach(c=>checked?window._broadcastSelected.add(c.id):window._broadcastSelected.delete(c.id));$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();const b=$('broadcastSend');if(b)b.disabled=!broadcastSelectedCustomers().length;};
-window.clearBroadcastSelection=()=>{window._broadcastSelected.clear();$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();const b=$('broadcastSend');if(b)b.disabled=true;};
-window.applyBroadcastTemplate=()=>{const key=$('broadcastTemplate')?.value||'custom';if(key==='custom'){$('broadcastMessage').value='';return;}$('broadcastMessage').value=getReminderTemplates()[key]||'';};
-window.testWhatsAppConnection=async()=>{
- if(!confirm('سيتم إرسال رسالة اختبار إلى رقم FawziNet المرتبط فقط (96178946047). هل تريد المتابعة؟'))return;
- try{
-  await sendWhatsAppMessage({phone:'96178946047',message:'اختبار ربط واتساب FawziNet. إذا وصلتك هذه الرسالة، الاتصال يعمل.',source:'connection-test'});
-  alert('Hypersender قبل طلب رسالة الاختبار إلى رقم FawziNet. تحقق من واتساب على الهاتف. قبول الطلب لا يعني تأكيد الوصول.');
-  await loadAll();if(page==='whatsapp-broadcast')render();
- }catch(e){alert('فشل اختبار واتساب: '+(e.message||e));}
-};
-window.sendBroadcastMessages=async()=>{
- const base=String($('broadcastMessage')?.value||'').trim(),button=$('broadcastSend'),status=$('broadcastStatus');
- await loadAll();
- const eligibleIds=new Set(broadcastEligibleCustomers().map(c=>c.id));const ids=[...window._broadcastSelected].filter(id=>eligibleIds.has(id));window._broadcastSelected=new Set(ids);
- if(!ids.length){alert('ما في مشتركين محددين عليهم رصيد مستحق ولديهم رقم هاتف.');$('broadcastCustomerList').innerHTML=broadcastCustomerList();refreshBroadcastSummary();return;}
- if(!base){alert('اكتب نص الرسالة أو اختار قالباً.');return;}
- const selectedDue=ids.reduce((n,id)=>n+customerOutstanding(id),0);
- if(!confirm('تأكيد إرسال '+ids.length+' رسالة إلى '+ids.length+' مشتركاً؟\nمجموع المبالغ المستحقة: '+money(selectedDue)+'\nلن تُرسل رسائل للمشتركين المسدّدين بالكامل.'))return;
- button.disabled=true;let accepted=0,failed=0;const errors=[];
- for(const id of ids){
-  const c=cache.customers.find(x=>x.id===id);if(!c)continue;
-  const due=cache.invoices.filter(v=>v.customer_id===id).reduce((n,v)=>n+Math.max(0,Number(v.total||0)-Number(v.amount_paid||0)),0);
-  const message=base.replaceAll('{name}',c.name||'').replaceAll('{amount}',money(due)).replaceAll('{date}',new Date().toLocaleDateString('en-GB'));
-  try{await sendWhatsAppMessage({phone:c.phone,message,customer:c,source:'broadcast'});accepted++;window._broadcastSelected.delete(id);}
-  catch(e){failed++;errors.push((c.name||'مشترك')+': '+(e.message||e));}
-  status.textContent='قُبل '+accepted+' | فشل '+failed+' من '+ids.length;
-  await new Promise(resolve=>setTimeout(resolve,650));
- }
- button.disabled=false;await loadAll();render();
- alert('انتهت العملية.\nطلبات قُبلت من Hypersender: '+accepted+'\nفشلت: '+failed+(errors.length?'\n'+errors.slice(0,5).join('\n'):'')+'\nقبول الطلب لا يعني تأكيد وصول الرسالة.');
-};
-
 const reminderDefaults={
   before:'مرحباً {name}، نذكّركم بأن موعد تسديد اشتراك الإنترنت قريب. قيمة الاشتراك: {amount}. يرجى تسديد المبلغ عبر Wish Money على الرقم 78946047. نشكر تعاونكم.',
   today:'مرحباً {name}، نذكّركم بأن اليوم موعد تسديد اشتراككم الشهري. المبلغ المستحق: {amount}. يرجى التسديد عبر Wish Money على الرقم 78946047. نشكر تعاونكم.',
