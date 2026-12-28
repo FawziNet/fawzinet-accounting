@@ -85,9 +85,9 @@ assert.match(app, /delete payload\.total;delete payload\.subscription_months;/,
 
 
 const companyAdminBoundary = read("../docs/company-admin-creation-boundary.md");
-assert.match(companyAdminBoundary, /Only the platform owner[\\s\\S]*?may create an ISP company and assign its initial company administrator/i,
+assert.match(companyAdminBoundary, /Only the platform owner[\s\S]*?may create an ISP company and assign its initial company administrator/i,
   "Only the platform owner may create ISP companies and assign their initial company admins");
-assert.match(companyAdminBoundary, /Can create, edit, and deactivate \\*\\*Collector\\*\\* accounts/i,
+assert.match(companyAdminBoundary, /Can create, edit, and deactivate \*\*Collector\*\* accounts/i,
   "A company admin may manage collectors only");
 assert.match(companyAdminBoundary, /Cannot create another Admin account/i,
   "A company admin must not create another admin");
@@ -95,6 +95,6 @@ assert.match(companyAdminBoundary, /Cannot create another ISP company/i,
   "A company admin must not create another ISP company");
 assert.match(companyAdminBoundary, /server rejects any role escalation field/i,
   "Collector provisioning must reject role escalation server-side");
-assert.match(companyAdminBoundary, /authorization is enforced in database\\/RPC\\/Edge Function boundaries/i,
+assert.ok(/authorization is enforced in database\/RPC\/Edge Function boundaries/i.test(companyAdminBoundary),
   "The role boundary must be enforced server-side, not only in the UI");
-\nconsole.log("Collector security guard checks passed.");
+console.log("Collector security guard checks passed.");
