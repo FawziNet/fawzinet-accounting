@@ -151,6 +151,13 @@ values (:'second_company_id'::uuid,'SECOND-ISP-001',
   (select id from public.customers where name='Assigned Second ISP Customer'),30);
 set role authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+do $collector_profile_test$
+begin
+  if not exists(select 1 from public.get_my_company_messaging_profile()
+    where wish_money_phone='78999999') then
+    raise exception 'Collector cannot access safe messaging profile for own company';
+  end if;
+end $collector_profile_test$;
 do $collector_test$
 begin
   if (select count(*) from public.customers) <> 1 then
