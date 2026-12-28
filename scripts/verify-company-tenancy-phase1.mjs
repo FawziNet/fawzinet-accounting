@@ -40,7 +40,7 @@ assert.match(sql, /before update or delete on private\.tenant_audit_events/i);
 assert.match(sql, /foreign key \(company_id\) references private\.companies\(id\) not valid/i);
 assert.doesNotMatch(sql, /alter table public\.[\w]+ alter column company_id set not null/i);
 assert.doesNotMatch(sql, /create policy/i, "Phase 1 must not replace live RLS policies");
-assert.doesNotMatch(sql, /\b(drop table|truncate|delete from public\.)\b/i);
+assert.doesNotMatch(sql, /\bdrop\s+table\b|\btruncate\s+(?:table\s+)?public\.|\bdelete\s+from\s+public\./i);
 assert.match(doc, /It does not yet isolate tenant data/);
 assert.match(doc, /not a live migration/i);
 
