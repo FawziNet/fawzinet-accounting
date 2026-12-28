@@ -1,0 +1,85 @@
+\set ON_ERROR_STOP on
+
+-- Run Phase 1 foundation and the company isolation cutover against this disposable DB.
+\i supabase/review/company_tenancy_phase1.sql
+\i supabase/review/company_tenancy_cutover.sql
+
+-- Capture stable IDs before switching to authenticated callers.
+select id as fawzinet_company_id from private.companies where slug='fawzinet' \gset
+select id as fawzinet_customer_id from public.customers where name='FawziNet Customer' \gset
+
+-- Owner can see only the original FawziNet customer before opening support.
+select set_config('request.jwt.claim.sub','f4de7792-3589-4882-a033-3791fd4d7a9d',false);
+set role authenticated;
+do $$
+begin
+  if (select count(*) from public.customers) <> 1 then
+    raise exception 'FawziNet owner must initially see exactly one FawziNet customer';
+  end if;
+end $$;
+
+-- Only the platform owner can create another ISP and appoint its first admin.
+select private.platform_create_company('Second ISP','second-isp','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') as second_company_id \gset
+
+-- Second company admin sees only its own company, and inserts inherit its tenant.
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+do $$
+begin
+  if (select count(*) from public.customers) <> 0 then
+    raise exception 'Second ISP admin can see FawziNet data';
+  end if;
+  if (select count(*) from public.services) <> 0 then
+    raise exception 'Second ISP admin can see FawziNet services';
+  end if;
+end $$;
+insert into public.customers(name) values ('Second ISP Customer');
+
+do $$
+begin
+  if (select count(*) from public.customers) <> 1 then
+    raise exception 'Second ISP admin cannot see its own customer';
+  end if;
+  begin
+    insert into public.customers(company_id, name)
+    values (:'fawzinet_company_id'::uuid,'Forged cross-company row');
+    raise exception 'Cross-company insert unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm = 'Cross-company insert unexpectedly succeeded' then raise; end if;
+  end;
+end $$;
+
+-- A company admin cannot create another ISP or appoint an Admin.
+do $$
+begin
+  begin
+    perform private.platform_create_company('Forbidden ISP','forbidden-isp','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    raise exception 'Company admin unexpectedly created an ISP';
+  exception when raise_exception then
+    if sqlerrm = 'Company admin unexpectedly created an ISP' then raise; end if;
+  end;
+end $$;
+
+-- A cross-company parent reference must fail even when the referenced UUID exists.
+do $$
+begin
+  begin
+    insert into public.invoices(invoice_number,customer_id,subtotal)
+    values ('SECOND-CROSS-REF', :'fawzinet_customer_id'::uuid,30);
+    raise exception 'Cross-company invoice/customer reference unexpectedly succeeded';
+  exception when foreign_key_violation then
+    null;
+  end;
+end $$;
+
+-- Platform owner must explicitly open a reason-recorded support session to inspect another ISP.
+select set_config('request.jwt.claim.sub','f4de7792-3589-4882-a033-3791fd4d7a9d',false);
+select private.platform_start_support_session(:'second_company_id'::uuid,'Automated isolation smoke test support session');
+do $$
+begin
+  if (select count(*) from public.customers) <> 2 then
+    raise exception 'Platform support session should expose exactly the two tenant customers';
+  end if;
+end $$;
+
+reset role;
+select 'tenant isolation smoke tests passed' as result;
