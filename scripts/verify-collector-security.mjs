@@ -42,7 +42,7 @@ assert.match(searchPathHardeningSql, /ALTER FUNCTION public\.prevent_delete_link
 assert.doesNotMatch(searchPathHardeningSql, /\b(?:CREATE|DROP)\s+(?:TABLE|POLICY|FUNCTION|TRIGGER)\b/i,
   "The isolated search_path hardening must not replace schema objects or trigger behavior");
 
-assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?company_admin_update_collector[\s\S]*?data-collector-permission/,
+assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?data-collector-permission[\s\S]*?company_admin_update_collector/,
   "Collector permission switches must save through the company-admin RPC");
 assert.match(app, /company_admin_list_collectors/,
   "Company admins must load collector roles and permissions from the protected listing RPC");
