@@ -35,9 +35,9 @@ assert.equal(executableSql.test(collectorsSql), false,
 assert.equal(executableSql.test(permissionsSql), false,
   "Legacy collector_permissions.sql must remain non-executable until tenant RLS is ready");
 
-assert.match(searchPathHardeningSql, /ALTER FUNCTION public\\.prevent_delete_linked_collector\\(\\)\\s+SET search_path = '';/i,
+assert.match(searchPathHardeningSql, /ALTER FUNCTION public\.prevent_delete_linked_collector\(\)\s+SET search_path = '';/i,
   "The isolated linked-collector trigger hardening must pin an empty search_path");
-assert.doesNotMatch(searchPathHardeningSql, /\\b(?:CREATE|DROP)\\s+(?:TABLE|POLICY|FUNCTION|TRIGGER)\\b/i,
+assert.doesNotMatch(searchPathHardeningSql, /\b(?:CREATE|DROP)\s+(?:TABLE|POLICY|FUNCTION|TRIGGER)\b/i,
   "The isolated search_path hardening must not replace schema objects or trigger behavior");
 
 assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?classList\.add\('hidden'\)[\s\S]*?type="checkbox" disabled/,
