@@ -45,8 +45,10 @@ assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?classLis
 assert.doesNotMatch(app, /from\('collectors'\)\.update\(\{permissions\}\)/,
   "Browser must not write collector permissions without server-side authorization");
 
-assert.match(app, /if\(!record\.id\)[\s\S]*?إضافة جابي جديد متوقفة[\s\S]*?لم يتم حفظ أي سجل/,
-  "New collector rows must not be created until secure account provisioning is available");
+assert.match(app, /db\.functions\.invoke\('create-collector'/,
+  "New collector accounts must be created through the tenant-authorized Edge Function");
+assert.doesNotMatch(app, /from\('collectors'\)\.insert\(payload\)/,
+  "Browser must not create collector rows directly");
 assert.match(app, /if\(collectorLogin\.password\)throw new Error\([\s\S]*?تغيير كلمة مرور الجابي متوقف/,
   "Existing collector profile edits must not change login passwords");
 assert.match(app, /if\(collectorLogin\.email&&collectorLogin\.email!==String\(record\.login_email\|\|''\)\.trim\(\)\)throw new Error\(/,
@@ -54,10 +56,16 @@ assert.match(app, /if\(collectorLogin\.email&&collectorLogin\.email!==String\(re
 assert.doesNotMatch(app, /if\(k===\x27collector\x27&&collectorId\)\{const \{error\}=await db\.functions\.invoke\(\x27create-collector\x27/,
   "Collector provisioning must not run after mutating a collector row");
 
-assert.match(provision, /TENANT_AUTHORIZATION_NOT_CONFIGURED/,
-  "Collector provisioning must fail closed before tenant authorization exists");
-assert.match(provision, /},\s*503\s*\)/,
-  "Collector provisioning must return HTTP 503 while tenant authorization is unavailable");
+assert.match(provision, /caller\.auth\.getUser\(\)/,
+  "Collector provisioning must authenticate the caller from the bearer token");
+assert.match(provision, /admin\.auth\.admin\.createUser/,
+  "Auth user creation must use the server-side Admin API");
+assert.match(provision, /caller\.rpc\("create_company_collector"/,
+  "Collector membership and company link must be created through the authorized database RPC");
+assert.match(provision, /Company ID must not be supplied by the browser/,
+  "Collector provisioning must not trust a browser-supplied company ID");
+assert.match(provision, /admin\.auth\.admin\.deleteUser/,
+  "Failed database linking must attempt to roll back the newly created Auth user");
 assert.doesNotMatch(provision, /f4de7792-3589-4882-a033-3791fd4d7a9d|56fd8685-73dc-434a-84ac-8897467f558c|741cff89-66fa-45b7-83a2-b37ada8b38ee/,
   "Collector provisioning must not rely on hard-coded administrator UUIDs");
 
