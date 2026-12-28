@@ -12,11 +12,17 @@ for (const table of [
   assert.match(sql, new RegExp("'" + table + "'"), `Missing tenant table mapping: ${table}`);
 }
 for (const object of [
-  "private.companies","private.company_memberships","private.company_settings",
-  "private.platform_roles","private.platform_support_sessions","private.tenant_audit_events",
-  "private.current_company_id()","private.can_access_company(p_company_id)",
-  "private.has_company_role(p_company_id, p_roles)","private.has_collector_permission(p_company_id, p_permission)"
-]) assert.ok(sql.includes(object), `Missing tenant foundation object: ${object}`);
+  /create table if not exists private\\.companies/i,
+  /create table if not exists private\\.company_memberships/i,
+  /create table if not exists private\\.company_settings/i,
+  /create table if not exists private\\.platform_roles/i,
+  /create table if not exists private\\.platform_support_sessions/i,
+  /create table if not exists private\\.tenant_audit_events/i,
+  /function private\\.current_company_id\\(\\)/i,
+  /function private\\.can_access_company\\(p_company_id uuid\\)/i,
+  /function private\\.has_company_role\\(p_company_id uuid, p_roles text\\[\\]\\)/i,
+  /function private\\.has_collector_permission\\(p_company_id uuid, p_permission text\\)/i
+]) assert.match(sql, object, `Missing tenant foundation object: ${object}`);
 
 for (const key of [
   "view_only_due_invoices","view_dashboard_values","can_create_invoice",
