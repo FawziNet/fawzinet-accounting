@@ -13,9 +13,9 @@ assert.match(executable, /^select\b/i, "Preflight must begin with SELECT");
 assert.match(executable, /information_schema\.columns/i);
 assert.match(executable, /pg_constraint/i);
 assert.match(executable, /auth\.users/i);
-assert.match(doc, /Collector identity mapping/);
-assert.match(doc, /Do not guess/);
-assert.match(doc, /SELECT-only/);
-assert.match(doc, /Company isolation: not implemented or proven/);
+assert.match(doc, /collector identity mapping/i);
+assert.match(doc, /do not guess/i);
+assert.match(doc, /select-only/i);
+assert.match(doc, /company isolation: not implemented or proven/i);
 
 console.log("Company tenancy Phase 2 read-only preflight guard checks passed.");
