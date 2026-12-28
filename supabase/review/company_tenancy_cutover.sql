@@ -408,6 +408,7 @@ create or replace function public.update_my_company_settings(
   p_wish_money_phone text,
   p_whatsapp_sender_phone text,
   p_whatsapp_provider_instance text,
+  p_whatsapp_secret_name text,
   p_message_templates jsonb
 ) returns boolean language plpgsql security definer set search_path=''
 as $update_my_company_settings$
@@ -427,6 +428,7 @@ begin
     set wish_money_phone=nullif(regexp_replace(coalesce(p_wish_money_phone,''),'[^0-9]','','g'),''),
         whatsapp_sender_phone=nullif(regexp_replace(coalesce(p_whatsapp_sender_phone,''),'[^0-9]','','g'),''),
         whatsapp_provider_instance=nullif(btrim(p_whatsapp_provider_instance),''),
+        whatsapp_secret_name=nullif(btrim(p_whatsapp_secret_name),''),
         message_templates=v_templates,
         updated_by=(select auth.uid()),updated_at=now()
     where company_id=v_company;
