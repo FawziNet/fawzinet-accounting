@@ -145,4 +145,23 @@ assert.match(companyAdminBoundary, /server rejects any role escalation field/i,
   "Collector provisioning must reject role escalation server-side");
 assert.ok(/authorization is enforced in database\/RPC\/Edge Function boundaries/i.test(companyAdminBoundary),
   "The role boundary must be enforced server-side, not only in the UI");
+
+const supervisorPolicyNames = [
+  "supervisor_read_company_collectors",
+  "supervisor_read_company_payments",
+  "supervisor_read_company_wallet",
+];
+for (const policy of supervisorPolicyNames) {
+  const start = tenancyCutover.indexOf("create policy " + policy);
+  assert.notEqual(start, -1, policy + " must exist in the tenant cutover");
+  const end = tenancyCutover.indexOf(";", start);
+  const body = tenancyCutover.slice(start, end);
+  assert.match(body, /for select/i, policy + " must be read-only");
+  assert.match(body, /private.current_company_id\\(\\)/,
+    policy + " must be limited to the current company");
+  assert.match(body, /private.has_company_role\\(company_id,array\\['collector_supervisor'\\]\\)/,
+    policy + " must require the company-scoped supervisor role");
+  assert.match(body, /private.has_collector_permission\\(company_id,'is_super_collector'\\)/,
+    policy + " must require the approved is_super_collector switch");
+}
 console.log("Collector security guard checks passed.");
