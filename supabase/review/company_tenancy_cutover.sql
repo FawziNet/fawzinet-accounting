@@ -515,12 +515,9 @@ begin
   if v_company is null then
     raise exception 'Company Admin permission required to create collectors';
   end if;
-  if p_permissions is not null then
-    raise exception 'Collector permissions must be assigned only through the reviewed permission workflow';
-  end if;
   if p_new_user_id is null then raise exception 'New Auth user ID is required'; end if;
-  if p_role is null or p_role <> 'collector' then
-    raise exception 'Only Collector accounts may be created until supervisor scope is implemented';
+  if p_role is null or p_role not in ('collector','collector_supervisor') then
+    raise exception 'Only Collector or Collector Supervisor accounts may be created';
   end if;
   if p_name is null or length(btrim(p_name)) not between 2 and 120 then
     raise exception 'Collector name must contain 2 to 120 characters';
@@ -535,7 +532,26 @@ begin
   end if;
   v_permissions := coalesce(p_permissions,
     '{"view_only_due_invoices":false,"view_dashboard_values":false,"can_create_invoice":false,"allow_partial_collect":false,"can_create_invoice_with_auto_renew":false,"can_view_transactions_mobile":false,"is_super_collector":false}'::jsonb);
-  v_permissions := jsonb_set(v_permissions,'{is_super_collector}','false'::jsonb,true);
+  if jsonb_typeof(v_permissions) <> 'object'
+     or not (v_permissions ?& array[
+       'view_only_due_invoices','view_dashboard_values','can_create_invoice',
+       'allow_partial_collect','can_create_invoice_with_auto_renew',
+       'can_view_transactions_mobile','is_super_collector'
+     ])
+     or v_permissions - array[
+       'view_only_due_invoices','view_dashboard_values','can_create_invoice',
+       'allow_partial_collect','can_create_invoice_with_auto_renew',
+       'can_view_transactions_mobile','is_super_collector'
+     ] <> '{}'::jsonb
+     or jsonb_typeof(v_permissions->'view_only_due_invoices') <> 'boolean'
+     or jsonb_typeof(v_permissions->'view_dashboard_values') <> 'boolean'
+     or jsonb_typeof(v_permissions->'can_create_invoice') <> 'boolean'
+     or jsonb_typeof(v_permissions->'allow_partial_collect') <> 'boolean'
+     or jsonb_typeof(v_permissions->'can_create_invoice_with_auto_renew') <> 'boolean'
+     or jsonb_typeof(v_permissions->'can_view_transactions_mobile') <> 'boolean'
+     or jsonb_typeof(v_permissions->'is_super_collector') <> 'boolean' then
+    raise exception 'Collector permissions must contain exactly the seven approved boolean switches';
+  end if;
   insert into private.company_memberships(company_id,user_id,role,is_active,permissions)
     values(v_company,p_new_user_id,p_role,true,v_permissions);
   insert into public.collectors(company_id,name,phone,is_active,auth_user_id,login_email)
@@ -547,6 +563,90 @@ begin
 end $create_company_collector$;
 revoke all on function public.create_company_collector(uuid,uuid,text,text,text,text,jsonb) from public,anon,authenticated;
 grant execute on function public.create_company_collector(uuid,uuid,text,text,text,text,jsonb) to service_role;
+
+-- Company Admin-only collector listing and management. These RPCs expose no other tenant.
+create or replace function public.company_admin_list_collectors()
+returns table(
+  id uuid,name text,phone text,is_active boolean,created_at timestamptz,
+  auth_user_id uuid,login_email text,role text,permissions jsonb
+)
+language plpgsql stable security definer set search_path=''
+as $list_company_collectors$
+declare v_company uuid;
+begin
+  select m.company_id into v_company from private.company_memberships m
+    where m.user_id=(select auth.uid()) and m.is_active and m.role='company_admin';
+  if v_company is null then raise exception 'Company Admin permission required'; end if;
+  return query
+    select c.id,c.name,c.phone,c.is_active,c.created_at,c.auth_user_id,c.login_email,
+      m.role,m.permissions
+    from public.collectors c
+    join private.company_memberships m on m.user_id=c.auth_user_id and m.company_id=c.company_id
+    where c.company_id=v_company
+    order by c.created_at desc;
+end $list_company_collectors$;
+revoke all on function public.company_admin_list_collectors() from public,anon;
+grant execute on function public.company_admin_list_collectors() to authenticated;
+
+create or replace function public.company_admin_update_collector(
+  p_collector_id uuid,p_name text,p_phone text,p_role text,p_is_active boolean,p_permissions jsonb
+) returns boolean
+language plpgsql security definer set search_path=''
+as $update_company_collector$
+declare v_company uuid; v_user uuid;
+begin
+  select m.company_id,m.user_id into v_company,v_user
+  from private.company_memberships m
+  join public.collectors c on c.auth_user_id=m.user_id and c.company_id=m.company_id
+  where c.id=p_collector_id and m.is_active in (true,false)
+    and m.role in ('collector','collector_supervisor')
+  limit 1;
+  if v_company is null or not private.has_company_role(v_company,array['company_admin'])
+     or v_company<>private.current_company_id() then
+    raise exception 'Only this company admin may manage its collectors';
+  end if;
+  if p_role not in ('collector','collector_supervisor') then
+    raise exception 'Only Collector or Collector Supervisor roles are permitted';
+  end if;
+  if p_name is null or length(btrim(p_name)) not between 2 and 120 then
+    raise exception 'Collector name must contain 2 to 120 characters';
+  end if;
+  if p_is_active is null then raise exception 'Collector active state is required'; end if;
+  if p_permissions is null or jsonb_typeof(p_permissions)<>'object'
+     or not (p_permissions ?& array[
+       'view_only_due_invoices','view_dashboard_values','can_create_invoice',
+       'allow_partial_collect','can_create_invoice_with_auto_renew',
+       'can_view_transactions_mobile','is_super_collector'
+     ])
+     or p_permissions - array[
+       'view_only_due_invoices','view_dashboard_values','can_create_invoice',
+       'allow_partial_collect','can_create_invoice_with_auto_renew',
+       'can_view_transactions_mobile','is_super_collector'
+     ] <> '{}'::jsonb
+     or jsonb_typeof(p_permissions->'view_only_due_invoices')<>'boolean'
+     or jsonb_typeof(p_permissions->'view_dashboard_values')<>'boolean'
+     or jsonb_typeof(p_permissions->'can_create_invoice')<>'boolean'
+     or jsonb_typeof(p_permissions->'allow_partial_collect')<>'boolean'
+     or jsonb_typeof(p_permissions->'can_create_invoice_with_auto_renew')<>'boolean'
+     or jsonb_typeof(p_permissions->'can_view_transactions_mobile')<>'boolean'
+     or jsonb_typeof(p_permissions->'is_super_collector')<>'boolean' then
+    raise exception 'Exactly the seven approved boolean permissions are required';
+  end if;
+
+  update private.company_memberships
+    set role=p_role,is_active=p_is_active,permissions=p_permissions,updated_at=now()
+    where company_id=v_company and user_id=v_user;
+  update public.collectors
+    set name=btrim(p_name),phone=nullif(btrim(p_phone),''),is_active=p_is_active
+    where id=p_collector_id and company_id=v_company;
+  insert into private.tenant_audit_events(company_id,actor_user_id,action,target_table,target_id,outcome)
+    values(v_company,(select auth.uid()),
+      case when not p_is_active then 'collector.deactivated' else 'collector.updated' end,
+      'public.collectors',p_collector_id::text,'success');
+  return true;
+end $update_company_collector$;
+revoke all on function public.company_admin_update_collector(uuid,text,text,text,boolean,jsonb) from public,anon;
+grant execute on function public.company_admin_update_collector(uuid,text,text,text,boolean,jsonb) to authenticated;
 
 -- Platform support is explicit, scoped to one company, reason-recorded and time-limited.
 create or replace function private.platform_start_support_session(p_company_id uuid,p_reason text)
