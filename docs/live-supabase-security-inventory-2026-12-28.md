@@ -73,3 +73,21 @@ The Supabase CLI v3 breaking-change notice (2026-11-04) changes hosted command d
 ## 7. Verification status
 
 This is a read-only evidence snapshot, not a claim that the tenant architecture is implemented. No executable migration was generated from this inventory. The absence of Storage buckets and Auth hook relations is based on the queried live metadata; confirm any external provider configuration separately in the Supabase Dashboard.
+
+
+## 8. Financial relationship and billing checks
+
+A second read-only reconciliation query returned:
+- 13 payment rows.
+- 0 receipt rows.
+- 0 payments referencing a missing invoice.
+- 0 payments whose collector differs from the customer's current assigned collector.
+- 0 invoices with a NULL total.
+- 0 invoice rows whose stored total differs from `subtotal - discount_amount + fee`.
+- The browser-referenced `reset_subscription_billing` RPC was not found in the live `public` function catalog.
+
+The zero receipt count means the current live payment flow is not maintaining rows in `public.receipts`; do not invent or backfill receipt rows without a separate product decision. Printed/WhatsApp payment receipts should be tied to the authoritative `payments` record.
+
+The live `invoices.total` column is an ordinary numeric column in the current schema inventory (not a generated column). Its values currently reconcile to the subtotal/discount/fee formula, but the application/database write path must be inspected to identify which layer maintains that invariant. This is a material difference from an earlier schema snapshot and must be resolved against the live schema before writing migrations.
+
+The missing `reset_subscription_billing` RPC is an unresolved discrepancy between the repository source audit and the live database. Before using that workflow, trace the current UI call and confirm whether it is expected to fail or whether the function exists under a different schema/name. Do not create a replacement RPC based on its name alone.
