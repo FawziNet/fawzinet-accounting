@@ -211,7 +211,7 @@ async function sendWhatsAppMessage({phone,message,customer=null,source='broadcas
   throw new Error(detail);
  }
  if(!data||data.success!==true||data.accepted!==true)throw new Error(data?.error||'لم تؤكد خدمة واتساب قبول الرسالة.');
- const log={user_id:user.id,customer_id:customer?.id||null,customer_name:customer?.name||null,phone:cleanPhone,message:String(message||''),status:'queued',meta_message_id:data.message_id||data.queued_request_uuid||null,sent_at:new Date().toISOString()};
+ const log={user_id:user.id,customer_id:customer?.id||null,customer_name:customer?.name||null,phone:cleanPhone,message:String(message||''),status:'queued',meta_message_id:data.message_id||data.queued_request_uuid||null,sent_at:null};
  const {error:logError}=await db.from('whatsapp_broadcast_logs').insert(log);
  if(logError)console.warn('WhatsApp accepted but log insert failed:',logError.message);
  return data;
