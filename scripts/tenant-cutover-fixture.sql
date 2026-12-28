@@ -151,3 +151,6 @@ insert into public.collector_wallet_transactions(collector_id,transaction_type,a
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','collection',5,'ffffffff-ffff-4fff-8fff-ffffffffffff');
 insert into public.whatsapp_broadcast_logs(user_id,customer_id,phone,message,status)
 values ('f4de7792-3589-4882-a033-3791fd4d7a9d','dddddddd-dddd-4ddd-8ddd-dddddddddddd','00000000','fixture','queued');
+
+grant usage on schema public to authenticated,service_role;
+grant select,insert,update,delete on all tables in schema public to authenticated,service_role;
