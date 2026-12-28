@@ -116,8 +116,8 @@ values (:'second_company_id'::uuid,'Assigned Second ISP Customer',
 insert into public.invoices(company_id,invoice_number,customer_id,subtotal)
 values (:'second_company_id'::uuid,'SECOND-ISP-001',
   (select id from public.customers where name='Assigned Second ISP Customer'),30);
-select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 set role authenticated;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 do $collector_test$
 begin
   if (select count(*) from public.customers) <> 1 then
