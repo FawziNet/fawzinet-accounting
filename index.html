@@ -251,7 +251,7 @@ function reminderTemplatesEditor(){
 }
 function renderReminders(container){
  title('التذكيرات والقوالب');
- container.innerHTML='<div class="panel"><h3>تذكيرات Pending فقط</h3><p class="muted">اختار نطاق أيام التحصيل. تظهر فقط حسابات Pending غير المدفوعة بالكامل، ولا يظهر أي مشترك دفع.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+reminderDayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+reminderDayOptions(reminderDayTo)+'</select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createReminderList(\'pending\')">إنشاء قائمة Pending</button><button class="secondary" onclick="createReminderList(\'partial\')">إنشاء قائمة Partial</button></div></div>'+reminderTemplatesEditor();
+ container.innerHTML='<div class="panel"><h3>تذكيرات Pending فقط</h3><p class="muted">اختار نطاق أيام التحصيل. تظهر فقط حسابات Pending غير المدفوعة بالكامل، ولا يظهر أي مشترك دفع.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+reminderDayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+reminderDayOptions(reminderDayTo)+'</select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createReminderList(\'pending\')">إنشاء قائمة Pending</button></div></div>'+reminderTemplatesEditor();
 }
 window.createReminderList=type=>{
  const from=Number($('reminderDayFrom')?.value||reminderDayFrom),to=Number($('reminderDayTo')?.value||reminderDayTo);
