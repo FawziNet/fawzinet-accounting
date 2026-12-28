@@ -14,6 +14,7 @@ on:
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
+      - "supabase/functions/create-company/**"
       - "supabase/functions/send-whatsapp/**"
       - "supabase/review/company_tenancy_phase1.sql"
       - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
