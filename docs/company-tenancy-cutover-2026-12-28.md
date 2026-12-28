@@ -2,7 +2,7 @@
 
 **Branch:** `feature/collector-management-permissions`  
 **SQL:** `supabase/review/company_tenancy_cutover.sql`  
-**Status:** Drafted against a read-only live schema inventory; not applied.  
+**Status:** Drafted against a read-only live schema inventory; not applied. Disposable PostgreSQL CI execution is being added.  
 **Production:** No data, schema, Auth, RLS, Edge Function, secret, or deployment changes.
 
 ## What the cutover now defines
