@@ -60,7 +60,8 @@ Deno.serve(async (req) => {
     return json({ error: createError?.message || "Could not create the collector login." }, 400);
   }
 
-  const { data: collectorId, error: linkError } = await caller.rpc("create_company_collector", {
+  const { data: collectorId, error: linkError } = await admin.rpc("create_company_collector", {
+    p_actor_user_id: authData.user.id,
     p_new_user_id: created.user.id,
     p_name: name,
     p_phone: phone || null,
