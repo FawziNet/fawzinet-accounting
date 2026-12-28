@@ -311,18 +311,29 @@ function renderReminders(container){
 function getOutageTemplates(){
  const defaults={outage:'مشتركنا العزيز {name}، نحيطكم علماً بوجود عطل على شبكة الإنترنت. نعمل على معالجة المشكلة بأسرع وقت، ونعتذر عن الإزعاج. سنبلغكم فور عودة الخدمة. شكراً لتفهمكم.',
  resolved:'مشتركنا العزيز {name}، نعتذر منكم عن التأخير والانقطاع. نحيطكم علماً بأنه تم إصلاح العطل وعادت خدمة الإنترنت إلى العمل. سامحونا على التأخير، وشكراً لصبركم وتفهمكم.'};
- let saved={};try{saved=JSON.parse(localStorage.getItem('fawzinet_outage_templates')||'{}')||{};}catch(e){}
- return {...defaults,...saved};
+ const saved=companySettings?.message_templates||{};
+ return {...defaults,outage:saved.outage||defaults.outage,resolved:saved.resolved||defaults.resolved};
 }
 function outageMessagesEditor(){
  const t=getOutageTemplates();
  return '<div class="panel" style="margin-top:14px"><h3>إشعارات عطل الشبكة — كل المستخدمين</h3><p class="muted">لا يوجد أي فلتر هنا: الإشعار يذهب إلى جميع سجلات المشتركين، سواء كان الاشتراك فعالاً أو متوقفاً/بالأرشيف، وسواء دفع المشترك أو كان Pending أو Partial. لا يُستخدم يوم التحصيل.</p><label>رسالة وجود عطل</label><textarea id="outage_template" rows="3">'+esc(t.outage)+'</textarea><label>رسالة انتهاء العطل</label><textarea id="resolved_template" rows="3">'+esc(t.resolved)+'</textarea><p class="muted">المتغير المتاح: {name} اسم المشترك. احفظ أي تعديل قبل الإرسال.</p><button class="secondary" onclick="saveOutageTemplates()">حفظ رسائل العطل</button><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="startOutageBroadcast(\'outage\')">إرسال إشعار وجود عطل إلى الكل</button><button class="secondary" onclick="startOutageBroadcast(\'resolved\')">إرسال إشعار انتهاء العطل إلى الكل</button></div></div>';
 }
-window.saveOutageTemplates=()=>{
- localStorage.setItem('fawzinet_outage_templates',JSON.stringify({outage:$('outage_template')?.value||'',resolved:$('resolved_template')?.value||''}));
- alert('تم حفظ رسائل العطل على هذا الجهاز والمتصفح.');
+window.saveOutageTemplates=async()=>{
+ if(!companyAdminSettingsAccess||!companySettings){alert('إعدادات مدير الشركة غير متاحة.');return;}
+ const values={...(companySettings.message_templates||{}),outage:$('outage_template')?.value||'',resolved:$('resolved_template')?.value||''};
+ const {data,error}=await db.rpc('update_my_company_settings',{
+  p_wish_money_phone:companySettings.wish_money_phone||'',
+  p_whatsapp_sender_phone:companySettings.whatsapp_sender_phone||'',
+  p_whatsapp_provider_instance:companySettings.whatsapp_provider_instance||'',
+  p_whatsapp_secret_name:companySettings.whatsapp_secret_name||'',
+  p_message_templates:values
+ });
+ if(error){alert('تعذّر حفظ رسائل العطل: '+error.message);return;}
+ companySettings.message_templates=values;
+ alert('تم حفظ رسائل العطل ضمن إعدادات شركتك.');
 };
 window.startOutageBroadcast=async kind=>{
+ if(!companyAdminSettingsAccess){alert('إرسال إشعارات الشبكة متاح لمدير الشركة فقط.');return;}
  if(!['outage','resolved'].includes(kind))return;
  const rows=cache.customers.map(c=>({c})).filter(({c})=>String(c.phone||'').trim());
  const totalCustomers=cache.customers.length;
