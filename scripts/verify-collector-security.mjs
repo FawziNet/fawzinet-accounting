@@ -6,6 +6,7 @@ const collectorsSql = read("../supabase/collectors.sql");
 const permissionsSql = read("../supabase/collector_permissions.sql");
 const searchPathHardeningSql = read("../supabase/harden_prevent_delete_linked_collector_search_path.sql");
 const provision = read("../supabase/functions/create-collector/index.ts");
+const createCompany = read("../supabase/functions/create-company/index.ts");
 const tenancyCutover = read("../supabase/review/company_tenancy_cutover.sql");
 const app = read("../index.html");
 assert.doesNotMatch(app, /data-page="whatsapp-broadcast"|page\s*===\s*[\x27"]whatsapp-broadcast[\x27"]|let\s+broadcastSearch\s*=/,
@@ -79,6 +80,26 @@ assert.match(tenancyCutover, /insert into private\.company_memberships\(company_
   "Collector provisioning must create a company-scoped membership");
 assert.match(tenancyCutover, /insert into public\.collectors\(company_id,name,phone,is_active,auth_user_id,login_email\)/,
   "Collector provisioning must link the Auth user to the tenant-scoped collector record");
+assert.match(tenancyCutover, /create or replace function public\.platform_create_company/,
+  "Platform company creation must use an authenticated public RPC boundary");
+assert.match(tenancyCutover, /create or replace function public\.platform_list_companies/,
+  "Platform company listing must be protected by the Platform Super Admin role");
+assert.match(tenancyCutover, /create or replace function public\.update_my_company_settings/,
+  "Company settings must be updated through a company-admin-only RPC");
+assert.match(createCompany, /caller\.auth\.getUser\(\)/,
+  "Company creation must authenticate the platform caller");
+assert.match(createCompany, /caller\.rpc\("platform_create_company"/,
+  "Company creation must use the Platform Super Admin RPC");
+assert.match(createCompany, /admin\.auth\.admin\.deleteUser/,
+  "Failed company creation must attempt to remove the newly created admin Auth user");
+assert.match(app, /id="platformCompaniesNav" class="hidden" data-page="companies"/,
+  "Platform company management navigation must start hidden");
+assert.match(app, /db\.functions\.invoke\('create-company'/,
+  "Platform company creation must use the protected Edge Function");
+assert.match(app, /db\.rpc\('get_my_company_settings'/,
+  "Company settings must load from the authenticated tenant settings RPC");
+assert.match(app, /db\.rpc\('update_my_company_settings'/,
+  "Company settings must save through the server-side tenant RPC");
 
 
 assert.match(app, /const tableHeads=isPartial\?\[.*?\]:\['اسم المشترك','المتبقي عليهم',''\]/,
