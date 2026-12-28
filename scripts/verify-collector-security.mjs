@@ -157,11 +157,11 @@ for (const policy of supervisorPolicyNames) {
   const end = tenancyCutover.indexOf(";", start);
   const body = tenancyCutover.slice(start, end);
   assert.match(body, /for select/i, policy + " must be read-only");
-  assert.match(body, /private.current_company_id\\(\\)/,
+  assert.match(body, /private\.current_company_id\(\)/,
     policy + " must be limited to the current company");
-  assert.match(body, /private.has_company_role\\(company_id,array\\['collector_supervisor'\\]\\)/,
+  assert.match(body, /private\.has_company_role\(company_id,array\['collector_supervisor'\]\)/,
     policy + " must require the company-scoped supervisor role");
-  assert.match(body, /private.has_collector_permission\\(company_id,'is_super_collector'\\)/,
+  assert.match(body, /private\.has_collector_permission\(company_id,'is_super_collector'\)/,
     policy + " must require the approved is_super_collector switch");
 }
 console.log("Collector security guard checks passed.");
