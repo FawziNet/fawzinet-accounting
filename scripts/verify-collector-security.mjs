@@ -68,12 +68,6 @@ assert.match(app, /map\(g=>isPartial\?\[.*?\]:\[.*?money\(g\.remaining\)/,
   "Pending rows must contain only subscriber identity, remaining balance, and profile action; Partial rows remain detailed");
 
 
-assert.match(app, /if\(k===\\x27payment\\x27\)\{payload\.amount=Number\(payload\.amount\);[\\s\\S]*?if\(!\(payload\.amount>0\)\)[\\s\\S]*?if\(payload\.amount>remaining\)/,
-  "Payment creation must validate a positive amount and reject overpayment against the outstanding invoice balance");
-assert.match(app, /payload\.receipt_number=\\x27REC-\\x27\+Date\.now\(\)\.toString\(\)\.slice\(-8\)/,
-  "Every saved payment must receive a receipt reference");
-assert.match(app, /\(\{service:\\x27services\\x27,invoice:\\x27invoices\\x27,payment:\\x27payments\\x27,expense:\\x27expenses\\x27\}\)\[k\]\)\.insert\(payload\)/,
-  "Payment records must be inserted into the authoritative payments table");
 assert.match(app, /if\(k==='payment'\)\{payload\.amount=Number\(payload\.amount\);[\s\S]*?if\(!\(payload\.amount>0\)\)[\s\S]*?if\(payload\.amount>remaining\)/,
   "Payment creation must validate a positive amount and reject overpayment against the outstanding invoice balance");
 assert.match(app, /payload\.receipt_number='REC-'\+Date\.now\(\)\.toString\(\)\.slice\(-8\)/,
