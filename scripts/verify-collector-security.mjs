@@ -73,7 +73,7 @@ assert.match(tenancyCutover, /create or replace function public\.create_company_
   "The tenant cutover must provide a server-side collector provisioning RPC");
 assert.match(tenancyCutover, /private\.has_company_role\(v_company,array\['company_admin'\]\)/,
   "Only the authenticated company admin may provision collectors");
-assert.match(tenancyCutover, /p_role is null or p_role not in \('collector','collector_supervisor'\)/,
+assert.match(tenancyCutover, /p_role is null or p_role <> 'collector'/,
   "Collector provisioning must reject company-admin and platform-admin role escalation");
 assert.match(tenancyCutover, /insert into private\.company_memberships\(company_id,user_id,role,is_active,permissions\)/,
   "Collector provisioning must create a company-scoped membership");
