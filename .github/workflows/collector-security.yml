@@ -1,5 +1,5 @@
 name: Collector security guard
-# Includes static review checks for the Phase 1 ISP company-tenancy draft and SQL safety guards.
+# Includes static review checks for tenancy drafts and SQL safety guards.
 on:
   push:
     branches: [main, feature/collector-management-permissions]
@@ -7,11 +7,14 @@ on:
       - "index.html"
       - "scripts/verify-collector-security.mjs"
       - "scripts/verify-company-tenancy-phase1.mjs"
+      - "scripts/verify-company-tenancy-phase2-preflight.mjs"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
       - "supabase/review/company_tenancy_phase1.sql"
+      - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
       - "docs/company-tenancy-phase1.md"
+      - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
       - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - ".github/workflows/collector-security.yml"
   pull_request:
@@ -20,8 +23,11 @@ on:
       - "index.html"
       - "scripts/verify-collector-security.mjs"
       - "scripts/verify-company-tenancy-phase1.mjs"
+      - "scripts/verify-company-tenancy-phase2-preflight.mjs"
       - "supabase/review/company_tenancy_phase1.sql"
+      - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
       - "docs/company-tenancy-phase1.md"
+      - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
@@ -39,3 +45,5 @@ jobs:
         run: node scripts/verify-collector-security.mjs
       - name: Verify company tenancy Phase 1 review guard
         run: node scripts/verify-company-tenancy-phase1.mjs
+      - name: Verify company tenancy Phase 2 read-only preflight
+        run: node scripts/verify-company-tenancy-phase2-preflight.mjs
