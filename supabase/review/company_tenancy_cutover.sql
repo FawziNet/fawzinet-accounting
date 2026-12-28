@@ -369,8 +369,8 @@ begin
     raise exception 'Company Admin permission required to create collectors';
   end if;
   if p_new_user_id is null then raise exception 'New Auth user ID is required'; end if;
-  if p_role is null or p_role not in ('collector','collector_supervisor') then
-    raise exception 'Only Collector or Collector Supervisor accounts may be created';
+  if p_role is null or p_role <> 'collector' then
+    raise exception 'Only Collector accounts may be created until supervisor scope is implemented';
   end if;
   if p_name is null or length(btrim(p_name)) not between 2 and 120 then
     raise exception 'Collector name must contain 2 to 120 characters';
@@ -385,11 +385,7 @@ begin
   end if;
   v_permissions := coalesce(p_permissions,
     '{"view_only_due_invoices":false,"view_dashboard_values":false,"can_create_invoice":false,"allow_partial_collect":false,"can_create_invoice_with_auto_renew":false,"can_view_transactions_mobile":false,"is_super_collector":false}'::jsonb);
-  if p_role='collector_supervisor' then
-    v_permissions := jsonb_set(v_permissions,'{is_super_collector}','true'::jsonb,true);
-  else
-    v_permissions := jsonb_set(v_permissions,'{is_super_collector}','false'::jsonb,true);
-  end if;
+  v_permissions := jsonb_set(v_permissions,'{is_super_collector}','false'::jsonb,true);
   insert into private.company_memberships(company_id,user_id,role,is_active,permissions)
     values(v_company,p_new_user_id,p_role,true,v_permissions);
   insert into public.collectors(company_id,name,phone,is_active,auth_user_id,login_email)
