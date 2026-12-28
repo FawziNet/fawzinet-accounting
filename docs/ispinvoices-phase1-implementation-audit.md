@@ -1,0 +1,74 @@
+# ISPInvoices implementation audit — phase 1
+
+**Branch:** `feature/collector-management-permissions`  
+**Audit type:** Read-only source review.  
+**Production / Supabase impact:** None. No SQL was executed, no Supabase data or settings were changed, and no deployment or merge was performed.
+
+## Confirmed application structure
+
+The current app is a single-page `index.html` application using the Supabase JavaScript client directly from the browser. Its data loader reads these tables directly: `customers`, `customer_services`, `services`, `collectors`, `invoices`, `payments`, `expenses`, and `whatsapp_broadcast_logs`. The browser currently has no explicit tenant context or `company_id` filter in the reviewed data-loading path.
+
+The app also performs direct browser-side writes to customer, customer-service, collector, service, invoice, payment, and expense tables. Multi-tenant security therefore cannot be achieved by changing navigation or adding a company selector alone; every table policy, relationship, write path, and privileged function must be tenant-aware.
+
+## Critical findings
+
+### 1. Existing collector SQL is unsafe as a multi-tenant baseline
+
+- `supabase/collectors.sql` creates a permissive authenticated policy with `USING (true)` and `WITH CHECK (true)`. This is not acceptable for tenant data.
+- `supabase/collector_permissions.sql` uses a hard-coded list of FawziNet user UUIDs as its admin model. This is not a scalable platform-role or company-membership model.
+- The permissions column only checks that the JSON value is an object; it does not validate the seven supported keys or enforce them server-side.
+
+**Action:** Treat these SQL files as legacy FawziNet-only scripts. Do not run them as ISPInvoices tenant migrations. Replace them only after the final migration has been designed and tested.
+
+### 2. Collector provisioning Edge Function is single-tenant
+
+`supabase/functions/create-collector/index.ts`:
+- Uses a hard-coded FawziNet UUID allowlist.
+- Selects a collector by ID without validating a company boundary.
+- Creates Auth users with client-supplied collector IDs and stores role hints in user metadata.
+- Does not create or validate a company membership.
+- Does not write platform or company audit events.
+
+It must be redesigned to resolve the caller's platform role or company-admin membership from trusted database records, validate the collector belongs to that same company, create the user and membership transactionally (or with reliable compensating cleanup), and record the operation.
+
+### 3. WhatsApp sender is hard-wired to FawziNet
+
+`supabase/functions/send-whatsapp/index.ts`:
+- Contains a hard-coded provider instance ID and one FawziNet admin UUID.
+- Has no company resolution, tenant-scoped WhatsApp configuration, collector permission check, or tenant audit record.
+- Allows wildcard CORS; this is not an authorization boundary, but should be narrowed to the deployed app origins during the secure refactor.
+
+Provider credentials and sender instances must be selected server-side from the active company's configuration. FawziNet's sender must never be reused for another ISP.
+
+### 4. Payment and receipt lifecycle
+
+The browser payment flow inserts a row into `payments`, then renders/prints a receipt and attempts WhatsApp delivery. In the reviewed payment-save path, it does not insert a corresponding row into `receipts`. The `receipts` table is queried by duplicate-check and reset/cleanup tools, but the actual payment flow treats `payments` as the transaction record.
+
+**Recommended data model:** `payments` is the authoritative financial event. A receipt is a presentation/document generated from that payment (and should carry a `payment_id` if persistent receipt records are required). Do not maintain a second independent amount/method ledger in `receipts`. Before adding a `payment_id` constraint or backfilling, inspect existing receipt rows and confirm whether historical records need to be preserved. Until then, keep `receipts` as a legacy compatibility table and do not auto-delete or rewrite its data.
+
+### 5. Payment totals have more than one writer
+
+The app inserts a payment, then also updates `invoices.amount_paid/status` in browser code. The existing database trigger `update_invoice_payment()` already recalculates invoice totals from the payments table. The browser-side update is redundant and creates a competing write path. The refactor should make the database transaction/trigger the sole authority for `amount_paid` and `status`, with concurrency tests for simultaneous collections and payment reassignment.
+
+### 6. Existing UI/data access is not tenant-scoped
+
+The current app's `loadAll()` reads all rows from the listed operational tables and caches them in the browser. There is no tenant identifier in the reviewed queries. RLS must enforce tenant isolation independently of client filters, then the app should query only the authenticated user's company context. Do not rely on browser-provided `company_id` as proof of access.
+
+## Safe implementation order
+
+1. Finish the database inventory (all schemas, tables, views, materialized views, policies, grants, functions, triggers, Storage buckets/policies, Auth hooks, and deployed Edge Functions).
+2. Snapshot counts and relationships for existing receipt rows; confirm no orphan or cross-customer/invoice mismatches.
+3. Build the identity and tenant schema in a separate development Supabase project first.
+4. Implement server-derived company identity, platform-role checks, explicit audited support sessions, and composite tenant foreign keys.
+5. Add tenant RLS and verify with two separate company logins plus a platform Super Admin account.
+6. Refactor collector provisioning, payment handling, and WhatsApp functions to company scope.
+7. Refactor the browser app only after server-side tenant policies are in place and testable.
+8. Run negative tests for cross-company reads/writes and all seven collector permissions.
+9. Prepare a separate production migration, backup, rollback plan, and rollout checklist. Production changes require explicit approval.
+
+## Not done in this phase
+
+- No migration file intended for execution has been created.
+- No SQL has been run against Supabase.
+- No data has been changed or deleted.
+- No Auth user, Edge Function deployment, Vercel deployment, branch merge, or production change has occurred.
