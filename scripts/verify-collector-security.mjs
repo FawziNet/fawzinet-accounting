@@ -32,7 +32,16 @@ assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?classLis
 assert.doesNotMatch(app, /from\('collectors'\)\.update\(\{permissions\}\)/,
   "Browser must not write collector permissions without server-side authorization");
 
-assert.match(app, /const credentialsChanged=!record\.id[\s\S]*?if\(credentialsChanged\)throw new Error\(/,\n  "Collector account changes must fail before any collector row is written while secure provisioning is unavailable");\nassert.doesNotMatch(app, /if\(k===\x27collector\x27&&collectorId\)\{const \{error\}=await db\.functions\.invoke\(\x27create-collector\x27/,\n  "Collector provisioning must not run after mutating a collector row");\n\nassert.match(provision, /TENANT_AUTHORIZATION_NOT_CONFIGURED/,
+assert.match(app, /if\(!record\.id\)[\s\S]*?إضافة جابي جديد متوقفة[\s\S]*?لم يتم حفظ أي سجل/,
+  "New collector rows must not be created until secure account provisioning is available");
+assert.match(app, /if\(collectorLogin\.password\)throw new Error\([\s\S]*?تغيير كلمة مرور الجابي متوقف/,
+  "Existing collector profile edits must not change login passwords");
+assert.match(app, /if\(collectorLogin\.email&&collectorLogin\.email!==String\(record\.login_email\|\|''\)\.trim\(\)\)throw new Error\(/,
+  "Existing collector profile edits must not change login email");
+assert.doesNotMatch(app, /if\(k===\x27collector\x27&&collectorId\)\{const \{error\}=await db\.functions\.invoke\(\x27create-collector\x27/,
+  "Collector provisioning must not run after mutating a collector row");
+
+assert.match(provision, /TENANT_AUTHORIZATION_NOT_CONFIGURED/,
   "Collector provisioning must fail closed before tenant authorization exists");
 assert.match(provision, /},\s*503\s*\)/,
   "Collector provisioning must return HTTP 503 while tenant authorization is unavailable");
