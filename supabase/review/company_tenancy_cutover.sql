@@ -489,7 +489,7 @@ begin
     values(v_company,btrim(p_name),nullif(btrim(p_phone),''),true,p_new_user_id,lower(btrim(p_login_email)))
     returning id into v_collector_id;
   insert into private.tenant_audit_events(company_id,actor_user_id,action,target_table,target_id,outcome)
-    values(v_company,(select auth.uid()),'collector.created','public.collectors',v_collector_id::text,'success');
+    values(v_company,p_actor_user_id,'collector.created','public.collectors',v_collector_id::text,'success');
   return v_collector_id;
 end $create_company_collector$;
 revoke all on function public.create_company_collector(uuid,uuid,text,text,text,text,jsonb) from public,anon,authenticated;
