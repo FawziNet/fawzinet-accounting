@@ -26,7 +26,10 @@ on:
       - "docs/company-tenancy-cutover-2026-12-28.md"
       - "docs/company-tenancy-cutover-2026-12-28.md"
       - "docs/company-admin-creation-boundary.md"
-      - "docs/company-admin-creation-boundary.md"
+      - "supabase/review/company_tenancy_cutover.sql"
+      - "scripts/tenant-cutover-fixture.sql"
+      - "scripts/tenant-cutover-smoke-test.sql"
+      - "scripts/verify-company-tenancy-cutover.mjs"
       - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - ".github/workflows/collector-security.yml"
   pull_request:
