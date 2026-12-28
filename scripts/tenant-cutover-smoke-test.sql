@@ -22,6 +22,7 @@ end $$;
 
 -- Only the platform owner can create another ISP and appoint its first admin.
 select private.platform_create_company('Second ISP','second-isp','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') as second_company_id \gset
+select set_config('test.second_company_id', :'second_company_id', false);
 
 -- Second company admin sees only its own company, and inserts inherit its tenant.
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
@@ -117,9 +118,9 @@ select private.platform_start_support_session(:'second_company_id'::uuid,'Automa
 do $$
 begin
   if not private.is_platform_super_admin() then raise exception 'Platform owner identity was lost after support start'; end if;
-  if not private.has_active_support_session(:'second_company_id'::uuid) then raise exception 'Support session was not active for second ISP'; end if;
+  if not private.has_active_support_session(current_setting('test.second_company_id')::uuid) then raise exception 'Support session was not active for second ISP'; end if;
   if (select count(*) from public.customers) <> 2 then
-    raise exception 'Platform support session expected 2 customers, got %; active_support=%; platform_admin=%', (select count(*) from public.customers), private.has_active_support_session(:'second_company_id'::uuid), private.is_platform_super_admin();
+    raise exception 'Platform support session expected 2 customers, got %; active_support=%; platform_admin=%', (select count(*) from public.customers), private.has_active_support_session(current_setting('test.second_company_id')::uuid), private.is_platform_super_admin();
   end if;
 end $$;
 
