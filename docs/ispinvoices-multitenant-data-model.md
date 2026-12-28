@@ -143,9 +143,11 @@ Resolved from the product owner:
 2. FawziNet platform Super Admin can enter any company when needed through an explicit, visible, audited support/admin session.
 3. Preserve the intent of the seven existing collector settings, formalize the behaviors above, and enforce them server-side with default-deny. `is_super_collector` is company-scoped and is not a platform privilege.
 
+Implementation recommendation for receipts/payments: treat `payments` as the authoritative financial event. A receipt is a document generated from a payment; if persistent receipt rows are needed, link each receipt to its source payment with `payment_id` and prevent duplicate receipt creation. Do not maintain a second independent amount/method ledger. The current browser payment flow inserts into `payments` and renders/prints/WhatsApps a receipt, but the reviewed save path does not insert into `receipts`. Preserve existing historical `receipts` rows until they are inspected and reconciled; do not backfill, delete, or rewrite them blindly.
+
 Still required before executable migrations:
-1. Are receipts generated from payments or maintained as independent records? Current schema has both tables and separate foreign keys; reconcile lifecycle before migration.
-2. Are there any additional public/private schemas, Storage buckets/policies, scheduled jobs, or Edge Functions that own tenant data? Complete the inventory before changing schema or policies.
+1. Inspect existing `receipts` rows and relationships (counts, orphan links, amount/method/date mismatches) before deciding how to preserve historical data or introduce `payment_id`.
+2. Are there any additional public/private schemas, views, Storage buckets/policies, scheduled jobs, Auth hooks, or deployed Edge Functions that own tenant data? Complete the inventory before changing schema or policies.
 3. Confirm the final permission matrix against actual app workflows and test accounts, especially what supervisor actions `is_super_collector` should allow.
 
 **No SQL migration should be generated or applied until the complete schema inventory, receipt lifecycle, and permission tests are reviewed. No production change is authorized by this design update.**
