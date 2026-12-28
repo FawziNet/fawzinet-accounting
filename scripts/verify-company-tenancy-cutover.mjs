@@ -34,7 +34,7 @@ for (const required of [
   "f4de7792-3589-4882-a033-3791fd4d7a9d"
 ]) assert.ok(sql.toLowerCase().includes(required.toLowerCase()), `Missing cutover invariant: ${required}`);
 
-assert.equal((sql.match(/end \\$;/g) || []).length, 0, "All PL/pgSQL blocks must use complete dollar-quote terminators");
+assert.equal(sql.includes("end $;"), false, "All PL/pgSQL blocks must use complete dollar-quote terminators");
 assert.match(doc, /not applied/i);
 assert.match(doc, /create-collector/i);
 assert.match(doc, /send-whatsapp/i);
