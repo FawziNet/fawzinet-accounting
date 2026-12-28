@@ -74,11 +74,11 @@ assert.match(app, /payload\.receipt_number=\\x27REC-\\x27\+Date\.now\(\)\.toStri
   "Every saved payment must receive a receipt reference");
 assert.match(app, /\(\{service:\\x27services\\x27,invoice:\\x27invoices\\x27,payment:\\x27payments\\x27,expense:\\x27expenses\\x27\}\)\[k\]\)\.insert\(payload\)/,
   "Payment records must be inserted into the authoritative payments table");
-assert.match(app, /if\(k===\\x27payment\\x27&&savedPayment\)\{showReceipt\(savedPayment,null\);\}/,
+assert.match(app, /if\(k===\x27payment\x27&&savedPayment\)\{showReceipt\(savedPayment,null\);\}/,
   "A confirmed payment insert must open its receipt view");
 assert.match(app, /function receiptInfo\(p\)\{const inv=cache\.invoices\.find\(v=>v\.id===p\.invoice_id\)/,
   "Receipt details must be derived from the saved payment and its invoice");
-assert.doesNotMatch(app, /from\(\\x27receipts\\x27\)\.insert\(/,
+assert.doesNotMatch(app, /from\(\x27receipts\x27\)\.insert\(/,
   "The browser must not create a second independent receipt ledger alongside payments");
 assert.match(app, /delete payload\.total;delete payload\.subscription_months;/,
   "Invoice inserts must omit the database-generated total column");
