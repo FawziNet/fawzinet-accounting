@@ -34,10 +34,10 @@ Suggested fields:
 - `created_at`, `updated_at`
 - Unique membership per `(company_id, user_id)`; index active memberships by `user_id` and `company_id`.
 
-A user may have memberships in more than one company only if the product deliberately supports this; active-company selection must still be validated server-side. A collector's operational permissions are scoped to their company membership and collector record, not to global user metadata.
+**Account model decision: separate company accounts.** Each employee login belongs to exactly one ISP company; do not offer cross-company membership or a company switcher for ordinary users. Enforce one active company membership per Auth user with a database constraint/transaction-safe creation flow. A collector's operational permissions are scoped to that company's membership and collector record, not to global user metadata. If a person works for another ISP, create a separate login for that company.
 
 ### Platform administration (separate from tenant membership)
-Use a separate platform-role table or tightly controlled role assignment for platform operators. Do not infer platform Super Admin from being a company admin, from email domains, from user metadata, or from a client-supplied flag. Support access to tenant data should create an immutable audit record with operator, company, reason, start/end, and actions performed.
+Use a separate platform-role table or tightly controlled role assignment for platform operators. Do not infer platform Super Admin from being a company admin, from email domains, from user metadata, or from a client-supplied flag. **Platform access decision: the FawziNet platform Super Admin may enter and administer any tenant when needed.** Implement this as an explicit privileged support/admin session, not as ordinary tenant membership. Require authenticated platform role, selected company, recorded reason, session start/end, and immutable audit events for reads and writes (operator, company, action, target record, timestamp, and outcome). Make the active tenant context visible in the UI, provide an explicit exit action, and prevent accidental cross-tenant operations. Platform access is broad by authorization, but must remain attributable and auditable.
 
 ## 3. Tenant ownership map from the live schema supplied for this review
 
@@ -79,7 +79,8 @@ Use company-scoped unique constraints for `(company_id, invoice_number)`, `(comp
 
 ## 5. Authorization model
 
-- A single database helper resolves the caller's active company membership from `auth.uid()` and a validated active-company context. It must reject missing, inactive, or ambiguous context.
+- A single database helper resolves the caller's company from the authenticated user's one active company membership. It must reject missing or inactive membership; never trust a client-provided `company_id`.
+- Platform Super Admin is resolved separately from a protected platform-role record. When acting inside a tenant, require an explicit support/admin session bound to exactly one company and write immutable audit events. Platform authority must not be copied into tenant memberships.
 - Company admins: full business administration within their company only.
 - Collectors: only assigned customer/invoice/payment/wallet records within their company, subject to server-enforced permission checks.
 - Inactive membership or inactive collector: deny tenant access at RLS and Edge Function boundaries; hiding UI controls is not authorization.
@@ -97,16 +98,16 @@ Use company-scoped unique constraints for `(company_id, invoice_number)`, `(comp
 
 ## 7. Collector permissions
 
-Keep the existing seven permission identifiers for compatibility, but enforce each on the server/database operation it governs:
-- `view_only_due_invoices`
-- `view_dashboard_values`
-- `can_create_invoice`
-- `allow_partial_collect`
-- `can_create_invoice_with_auto_renew`
-- `can_view_transactions_mobile`
-- `is_super_collector`
+**Decision: retain the intent of the existing seven settings for backward compatibility, but formalize their meaning and enforce them server-side.** Treat them as company-scoped capabilities, default-deny when absent, and validate them in RLS/database functions or authenticated Edge Functions for every relevant operation:
+- `view_only_due_invoices`: collector invoice/customer lists are restricted to invoices currently due or outstanding; it never grants access to another customer's records.
+- `view_dashboard_values`: permits dashboard financial totals/aggregates; without it, hide and deny access to those values at the data/API layer.
+- `can_create_invoice`: permits invoice creation only for customers the collector is authorized to manage in the same company.
+- `allow_partial_collect`: permits recording a payment smaller than the outstanding balance; otherwise require full settlement or reject the partial amount server-side.
+- `can_create_invoice_with_auto_renew`: permits the specific auto-renew invoice workflow; it does not grant general renewal or pricing authority.
+- `can_view_transactions_mobile`: permits viewing the collector's allowed transaction history in the mobile experience; scope rows to that collector and company.
+- `is_super_collector`: treat this as a company-scoped elevated collector role/capability, not a platform role. It may grant only explicitly enumerated supervisor actions within its own company and must never bypass tenant isolation or platform audit requirements.
 
-The UI may display/edit these settings, but client-side JSONB checks alone are not security controls. Define exact behavior and default-deny semantics for every permission before implementation.
+The UI may display/edit these settings, but client-side JSONB checks alone are not security controls. Store permissions in a validated, typed/allowlisted structure; reject unknown keys; enforce default-deny on missing values; and test both allowed and denied cases for every capability. Company admins manage their company's collector permissions. Only platform Super Admin may perform cross-company support access.
 
 ## 8. WhatsApp isolation
 
@@ -135,12 +136,16 @@ WhatsApp provider connection details, sender phone number, templates, opt-out se
 - A platform operator cannot view tenant financial data without an explicit audited support session.
 - WhatsApp sender credentials, templates, logs, and phone numbers never cross company boundaries.
 
-## 11. Open decisions before writing executable migrations
+## 11. Decisions recorded and remaining verification
 
-1. Can one Auth user belong to multiple ISP companies, or must each login belong to exactly one company?
-2. Does the platform Super Admin need tenant support access, and if yes, what approval/reason/expiry workflow is required?
-3. What exact operations does each of the seven collector permissions allow? The names alone are not sufficient to define secure behavior.
-4. Are receipts generated from payments or maintained as independent records? Current schema has both tables and separate foreign keys; reconcile lifecycle before migration.
-5. Are there any additional public/private schemas, Storage buckets/policies, scheduled jobs, or Edge Functions that own tenant data?
+Resolved from the product owner:
+1. Each company has separate logins; an ordinary user account belongs to exactly one ISP company.
+2. FawziNet platform Super Admin can enter any company when needed through an explicit, visible, audited support/admin session.
+3. Preserve the intent of the seven existing collector settings, formalize the behaviors above, and enforce them server-side with default-deny. `is_super_collector` is company-scoped and is not a platform privilege.
 
-**No SQL migration should be generated or applied until these decisions and the complete schema inventory are confirmed.**
+Still required before executable migrations:
+1. Are receipts generated from payments or maintained as independent records? Current schema has both tables and separate foreign keys; reconcile lifecycle before migration.
+2. Are there any additional public/private schemas, Storage buckets/policies, scheduled jobs, or Edge Functions that own tenant data? Complete the inventory before changing schema or policies.
+3. Confirm the final permission matrix against actual app workflows and test accounts, especially what supervisor actions `is_super_collector` should allow.
+
+**No SQL migration should be generated or applied until the complete schema inventory, receipt lifecycle, and permission tests are reviewed. No production change is authorized by this design update.**
