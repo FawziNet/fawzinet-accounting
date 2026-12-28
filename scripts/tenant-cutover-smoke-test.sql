@@ -109,6 +109,7 @@ end $role_escalation_test$;
 
 -- The Edge Function calls this RPC with service_role after validating the bearer-token user.
 reset role;
+set role service_role;
 select public.create_company_collector(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
