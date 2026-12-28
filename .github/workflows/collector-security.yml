@@ -3,6 +3,8 @@ on:
   push:
     branches: [main, feature/collector-management-permissions]
     paths:
+      - "index.html"
+      - "scripts/verify-collector-security.mjs"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
