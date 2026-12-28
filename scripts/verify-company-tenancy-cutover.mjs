@@ -12,6 +12,7 @@ const tables = [
 for (const table of tables) {
   assert.ok(sql.includes("'" + table + "'"), `Missing tenant backfill table: ${table}`);
 }
+assert.match(sql, /app.allow_disposable_tenant_cutover/i, "Cutover must fail closed outside an explicitly authorized disposable test session");
 assert.ok(sql.includes("alter table public.%I alter column company_id set not null"), "Missing dynamic NOT NULL enforcement");
 for (const relationship of [
   "customers_company_collector_fk","customer_services_company_customer_fk",
