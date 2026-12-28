@@ -388,7 +388,7 @@ revoke all on function public.platform_list_companies() from public,anon;
 grant execute on function public.platform_list_companies() to authenticated;
 
 create or replace function public.get_my_company_settings()
-returns table(wish_money_phone text,whatsapp_sender_phone text,whatsapp_provider_instance text,message_templates jsonb)
+returns table(wish_money_phone text,whatsapp_sender_phone text,whatsapp_provider_instance text,whatsapp_secret_name text,message_templates jsonb)
 language plpgsql stable security definer set search_path=''
 as $get_my_company_settings$
 declare v_company uuid;
@@ -398,7 +398,7 @@ begin
     raise exception 'Company Admin permission required';
   end if;
   return query
-    select s.wish_money_phone,s.whatsapp_sender_phone,s.whatsapp_provider_instance,s.message_templates
+    select s.wish_money_phone,s.whatsapp_sender_phone,s.whatsapp_provider_instance,s.whatsapp_secret_name,s.message_templates
     from private.company_settings s where s.company_id=v_company;
 end $get_my_company_settings$;
 revoke all on function public.get_my_company_settings() from public,anon;
@@ -434,8 +434,8 @@ begin
     where company_id=v_company;
   return found;
 end $update_my_company_settings$;
-revoke all on function public.update_my_company_settings(text,text,text,jsonb) from public,anon;
-grant execute on function public.update_my_company_settings(text,text,text,jsonb) to authenticated;
+revoke all on function public.update_my_company_settings(text,text,text,text,jsonb) from public,anon;
+grant execute on function public.update_my_company_settings(text,text,text,text,jsonb) to authenticated;
 
 -- Secure collector provisioning. Auth user creation is performed by the Edge Function;
 -- this RPC binds that identity to the caller's server-derived company.
