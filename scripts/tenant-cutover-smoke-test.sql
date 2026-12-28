@@ -90,23 +90,27 @@ begin
   end;
 end $$;
 
--- A company admin cannot use collector provisioning to create another admin or platform owner.
+-- A company admin cannot invoke the privileged provisioning RPC or escalate roles.
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
 do $role_escalation_test$
 begin
   begin
     perform public.create_company_collector(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       'f4de7792-3589-4882-a033-3791fd4d7a9d',
       'Forbidden Admin','+96170111111','fkawekji@gmail.com','company_admin',null
     );
-    raise exception 'Company admin unexpectedly created another admin';
-  exception when raise_exception then
-    if sqlerrm='Company admin unexpectedly created another admin' then raise; end if;
+    raise exception 'Company admin unexpectedly invoked privileged collector provisioning';
+  exception when insufficient_privilege then
+    null;
   end;
 end $role_escalation_test$;
 
--- Collector accounts are created through the same company-admin-only RPC used by the Edge Function.
--- The confirmed Auth identity is pre-seeded in the disposable fixture.
+-- The Edge Function calls this RPC with service_role after validating the bearer-token user.
+reset role;
 select public.create_company_collector(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   'Second ISP Collector','+96170123456','second-collector@example.test','collector',null
 );
