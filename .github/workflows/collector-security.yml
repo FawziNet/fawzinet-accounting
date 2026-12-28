@@ -16,6 +16,7 @@ on:
       - "docs/company-tenancy-phase1.md"
       - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
       - "docs/company-admin-creation-boundary.md"
+      - "docs/company-admin-creation-boundary.md"
       - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - ".github/workflows/collector-security.yml"
   pull_request:
@@ -29,6 +30,7 @@ on:
       - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
       - "docs/company-tenancy-phase1.md"
       - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
+      - "docs/company-admin-creation-boundary.md"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
