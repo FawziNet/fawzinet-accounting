@@ -1,7 +1,8 @@
 -- FawziNet billing table privilege hardening
 -- Review on the feature branch before applying manually to Supabase.
 -- This migration does not change rows, payment records, RLS policies, or triggers.
--- It removes only privileges that ordinary API roles do not need.
+-- It revokes these privileges from API roles AND service_role. Before relying on
+-- server-side maintenance/migration workflows, verify none explicitly require them.
 BEGIN;
 
 REVOKE TRUNCATE, TRIGGER
