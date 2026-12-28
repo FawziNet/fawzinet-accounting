@@ -108,13 +108,10 @@ ORDER BY event_object_table,trigger_name;
 
 -- K. Optional receipts/payment reconciliation summary.
 -- These queries assume the existing public tables are present.
-SELECT 'payments' AS source, count(*) AS row_count,
-       coalesce(sum(amount),0) AS total_amount,
-       min(payment_date) AS first_date, max(payment_date) AS last_date
+SELECT 'payments' AS source, count(*) AS row_count
 FROM public.payments
 UNION ALL
-SELECT 'receipts', count(*), coalesce(sum(amount),0),
-       min(receipt_date), max(receipt_date)
+SELECT 'receipts', count(*)
 FROM public.receipts;
 
 SELECT
