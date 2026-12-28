@@ -56,10 +56,11 @@ FROM information_schema.role_table_grants
 WHERE table_schema NOT IN ('pg_catalog','information_schema')
 ORDER BY table_schema,table_name,grantee,privilege_type;
 
-SELECT grantee, object_schema, object_name, privilege_type, is_grantable
+-- Routine grants use routine_schema/routine_name in information_schema.
+SELECT grantee, routine_schema, routine_name, privilege_type, is_grantable
 FROM information_schema.role_routine_grants
-WHERE object_schema NOT IN ('pg_catalog','information_schema')
-ORDER BY object_schema,object_name,grantee,privilege_type;
+WHERE routine_schema NOT IN ('pg_catalog','information_schema')
+ORDER BY routine_schema,routine_name,grantee,privilege_type;
 
 -- G. Triggers and their target functions.
 SELECT trigger_schema, event_object_schema, event_object_table, trigger_name,
