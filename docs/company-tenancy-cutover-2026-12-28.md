@@ -37,10 +37,10 @@ Composite ownership constraints cover:
 This is not yet a safe production cutover. The SQL has not been executed against a disposable PostgreSQL database, so syntax, trigger interaction, policy recursion, and all FK validation must be tested before deployment.
 
 Two currently deployed Edge Functions are not tenant-aware:
-- `create-collector` is active in production and still uses the legacy FawziNet admin check. The branch version deliberately fails closed; the tenant-safe replacement must create the Auth user and company membership atomically before collector logins are enabled.
+- `create-collector` is active in production and still uses the legacy FawziNet admin check. The feature branch now creates the Auth identity through the server Admin API and links it through `public.create_company_collector`, which derives the caller's company from authenticated membership and permits only the `collector` role. Failed linking triggers Auth-user cleanup. This path is branch-only and must pass the disposable PostgreSQL tests before any deployment. Collector Supervisor provisioning remains disabled until its scoped management rules are implemented.
 - `send-whatsapp` still uses the legacy fixed sender/provider configuration. It must derive company settings from the authenticated company and never accept a browser-supplied company ID as authority. No messages may be sent during this migration.
 
-The browser UI also needs a company-aware platform administration flow and company-scoped settings. The cutover SQL does not make those UI flows appear automatically.
+The browser UI still needs a company-aware Platform Super Admin company-creation flow, company-scoped settings, and secure per-company WhatsApp/Wish Money configuration. The cutover SQL does not make those UI flows appear automatically.
 
 ## Required validation before release
 
