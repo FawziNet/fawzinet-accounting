@@ -492,6 +492,19 @@ end $update_my_company_settings$;
 revoke all on function public.update_my_company_settings(text,text,text,text,jsonb) from public,anon;
 grant execute on function public.update_my_company_settings(text,text,text,text,jsonb) to authenticated;
 
+-- Collector history is retained permanently; deactivation is the only supported removal path.
+create or replace function private.prevent_company_collector_hard_delete()
+returns trigger language plpgsql set search_path=''
+as $prevent_collector_delete$
+begin
+  raise exception 'Collector accounts must be deactivated, not deleted';
+end $prevent_collector_delete$;
+revoke all on function private.prevent_company_collector_hard_delete() from public,anon,authenticated;
+drop trigger if exists prevent_company_collector_hard_delete on public.collectors;
+create trigger prevent_company_collector_hard_delete
+  before delete on public.collectors
+  for each row execute function private.prevent_company_collector_hard_delete();
+
 -- Secure collector provisioning. Auth user creation is performed by the Edge Function;
 -- this RPC binds that identity to the caller's server-derived company.
 create or replace function public.create_company_collector(
