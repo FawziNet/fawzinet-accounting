@@ -264,6 +264,8 @@ alter table private.platform_support_sessions enable row level security;
 alter table private.tenant_audit_events enable row level security;
 revoke all on all tables in schema private from public, anon, authenticated;
 grant all on all tables in schema private to service_role;
+-- Even the server role cannot rewrite or truncate the audit trail.
+revoke update, delete, truncate on private.tenant_audit_events from service_role;
 
 -- Nullable expansion only. Existing rows remain untouched and keep working
 -- under the current single-tenant policies until the later enforcement phase.
