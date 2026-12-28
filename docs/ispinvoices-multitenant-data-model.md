@@ -113,6 +113,16 @@ The UI may display/edit these settings, but client-side JSONB checks alone are n
 
 WhatsApp provider connection details, sender phone number, templates, opt-out settings, and delivery logs belong to a company. The FawziNet sender must not be reused for another ISP. Logs should contain `company_id`, `customer_id` (nullable), `initiated_by`, provider message ID, status, and timestamps. Authorization and send operations must resolve the company's configured connection server-side.
 
+### Company-specific Wish Money payment number
+
+- When creating or editing an ISP company (for example, IssaNet), the company setup flow must collect its **Wish Money payment phone number** as a company-level setting.
+- This number is inserted automatically into that company's approved payment reminders, due-payment notices, and payment-instruction templates sent to its subscribers.
+- Resolve the number server-side from the subscriber's owning company. Never trust a number supplied by the browser as the authoritative template value.
+- FawziNet subscribers see the FawziNet Wish Money number; IssaNet subscribers see the IssaNet Wish Money number. A company must never inherit or display another company's payment number.
+- Keep this field separate from the WhatsApp sender/provider number and credentials. The sender identifies which WhatsApp account sends the message; the Wish Money number tells the customer where to pay. They are distinct settings and may differ.
+- Store it in the company profile/settings (for example, `companies.wish_money_phone` or an equivalently named validated field), normalize it to an international phone format, and audit changes.
+- Approved templates use a server-resolved placeholder such as `{wish_money_phone}`. Verify the rendered message per tenant before enabling sends.
+
 ## 9. Safe migration phases — not yet executable
 
 1. Freeze a complete schema/RLS/grants/functions/triggers inventory and identify all app query paths.
