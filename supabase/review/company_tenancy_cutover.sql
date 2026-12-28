@@ -334,4 +334,89 @@ grant execute on function private.platform_create_company(text,text,uuid) to aut
 -- to be mistaken for tenant-safe provisioning. The branch version stays fail-closed.
 -- New collector identities must be created by a later company-scoped Edge Function.
 
+
+-- Platform support is explicit, scoped to one company, reason-recorded and time-limited.
+create or replace function private.platform_start_support_session(p_company_id uuid,p_reason text)
+returns uuid language plpgsql security definer set search_path=''
+as $
+declare v_session uuid;
+begin
+  if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
+  if p_reason is null or length(btrim(p_reason))<10 then raise exception 'A support reason of at least 10 characters is required'; end if;
+  if not exists(select 1 from private.companies c where c.id=p_company_id and c.status='active') then
+    raise exception 'Company not found or inactive';
+  end if;
+  insert into private.platform_support_sessions(platform_user_id,company_id,reason,expires_at)
+    values((select auth.uid()),p_company_id,btrim(p_reason),now()+interval '1 hour')
+    returning id into v_session;
+  insert into private.tenant_audit_events(company_id,actor_user_id,support_session_id,action,target_table,target_id,outcome,reason)
+    values(p_company_id,(select auth.uid()),v_session,'support.session_started','private.platform_support_sessions',v_session::text,'success',btrim(p_reason));
+  return v_session;
+end $;
+revoke all on function private.platform_start_support_session(uuid,text) from public,anon;
+grant execute on function private.platform_start_support_session(uuid,text) to authenticated;
+
+create or replace function private.platform_end_support_session(p_session_id uuid)
+returns boolean language plpgsql security definer set search_path=''
+as $
+declare v_company uuid;
+begin
+  if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
+  update private.platform_support_sessions
+    set ended_at=now()
+    where id=p_session_id and platform_user_id=(select auth.uid()) and ended_at is null
+    returning company_id into v_company;
+  if v_company is null then return false; end if;
+  insert into private.tenant_audit_events(company_id,actor_user_id,support_session_id,action,target_table,target_id,outcome)
+    values(v_company,(select auth.uid()),p_session_id,'support.session_ended','private.platform_support_sessions',p_session_id::text,'success');
+  return true;
+end $;
+revoke all on function private.platform_end_support_session(uuid) from public,anon;
+grant execute on function private.platform_end_support_session(uuid) to authenticated;
+
+-- Collector payment RPC remains atomic and tenant-scoped; partial collection is
+-- denied unless the explicit company membership capability is enabled.
+create or replace function public.collector_record_payment(
+  p_invoice_id uuid,p_amount numeric,p_method text default 'قبض بالمكتب',p_notes text default null
+) returns jsonb language plpgsql security definer set search_path=''
+as $
+declare
+  v_company uuid;
+  v_collector uuid;
+  v_invoice public.invoices%rowtype;
+  v_payment public.payments%rowtype;
+  v_remaining numeric(12,2);
+begin
+  v_company := private.current_company_id();
+  v_collector := public.current_fawzinet_collector_id();
+  if v_company is null or v_collector is null then raise exception 'Active company collector membership required'; end if;
+  if p_amount is null or p_amount<=0 then raise exception 'Payment amount must be greater than zero'; end if;
+
+  select i.* into v_invoice
+  from public.invoices i
+  join public.customers c on c.id=i.customer_id and c.company_id=i.company_id
+  where i.id=p_invoice_id and i.company_id=v_company and c.collector_id=v_collector
+  for update of i;
+  if not found then raise exception 'Invoice is not assigned to this collector'; end if;
+
+  v_remaining := greatest(0,coalesce(v_invoice.total,0)-coalesce(v_invoice.amount_paid,0));
+  if p_amount>v_remaining then raise exception 'Payment exceeds remaining balance'; end if;
+  if p_amount<v_remaining and not private.has_collector_permission(v_company,'allow_partial_collect') then
+    raise exception 'Partial collection is disabled for this collector';
+  end if;
+
+  insert into public.payments(company_id,invoice_id,amount,receipt_number,payment_date,method,notes,collector_id)
+  values(v_company,p_invoice_id,p_amount,'REC-'||right(replace(gen_random_uuid()::text,'-',''),8),now(),
+    coalesce(nullif(p_method,''),'قبض بالمكتب'),p_notes,v_collector)
+  returning * into v_payment;
+
+  -- Existing payment trigger recalculates invoice amount_paid/status.
+  insert into public.collector_wallet_transactions(company_id,collector_id,transaction_type,amount,payment_id,notes)
+  values(v_company,v_collector,'collection',p_amount,v_payment.id,'Collection from subscriber');
+
+  return jsonb_build_object('payment_id',v_payment.id,'receipt_number',v_payment.receipt_number,
+    'amount',p_amount,'remaining',greatest(0,v_remaining-p_amount));
+end $;
+
+
 commit;
