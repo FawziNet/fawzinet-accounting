@@ -42,10 +42,16 @@ assert.match(searchPathHardeningSql, /ALTER FUNCTION public\.prevent_delete_link
 assert.doesNotMatch(searchPathHardeningSql, /\b(?:CREATE|DROP)\s+(?:TABLE|POLICY|FUNCTION|TRIGGER)\b/i,
   "The isolated search_path hardening must not replace schema objects or trigger behavior");
 
-assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?classList\.add\('hidden'\)[\s\S]*?type="checkbox" disabled/,
-  "Collector permissions must be read-only until server-side enforcement exists");
+assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?company_admin_update_collector[\s\S]*?data-collector-permission/,
+  "Collector permission switches must save through the company-admin RPC");
+assert.match(app, /company_admin_list_collectors/,
+  "Company admins must load collector roles and permissions from the protected listing RPC");
 assert.doesNotMatch(app, /from\('collectors'\)\.update\(\{permissions\}\)/,
-  "Browser must not write collector permissions without server-side authorization");
+  "Browser must not write collector permissions directly");
+assert.doesNotMatch(app, /from\('collectors'\)\.delete\(/,
+  "Collector accounts must be deactivated, never hard-deleted from the browser");
+assert.match(app, /role:'collector_supervisor'/,
+  "Collector Supervisor must be an optional company-scoped role");
 
 assert.match(app, /db\.functions\.invoke\('create-collector'/,
   "New collector accounts must be created through the tenant-authorized Edge Function");
