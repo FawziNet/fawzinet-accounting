@@ -107,6 +107,34 @@ begin
   end;
 end $role_escalation_test$;
 
+-- Even the privileged server boundary rejects company-admin role escalation and client-supplied permissions.
+reset role;
+set role service_role;
+do $provisioning_role_guard$
+begin
+  begin
+    perform public.create_company_collector(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'f4de7792-3589-4882-a033-3791fd4d7a9d',
+      'Forbidden Admin','+96170111111','fkawekji@gmail.com','company_admin',null
+    );
+    raise exception 'Collector provisioning unexpectedly accepted company_admin role';
+  exception when raise_exception then
+    if sqlerrm='Collector provisioning unexpectedly accepted company_admin role' then raise; end if;
+  end;
+  begin
+    perform public.create_company_collector(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'f4de7792-3589-4882-a033-3791fd4d7a9d',
+      'Forged Permissions','+96170111111','fkawekji@gmail.com','collector',
+      '{"allow_partial_collect":true}'::jsonb
+    );
+    raise exception 'Collector provisioning unexpectedly accepted client-supplied permissions';
+  exception when raise_exception then
+    if sqlerrm='Collector provisioning unexpectedly accepted client-supplied permissions' then raise; end if;
+  end;
+end $provisioning_role_guard$;
+
 -- The Edge Function calls this RPC with service_role after validating the bearer-token user.
 reset role;
 set role service_role;
