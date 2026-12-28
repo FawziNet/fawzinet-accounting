@@ -180,3 +180,20 @@ Additional findings:
 - `admin_settle_collector()` and `is_fawzinet_admin()` remain tied to the single FawziNet admin identity. They must be redesigned around company membership/platform roles before any multi-tenant rollout.
 
 No secrets, Vault values, Auth password hashes, or customer financial rows were read by this catalog pass. This is metadata and routine-definition review only. No database writes or configuration changes were made.
+
+
+## 12. Latest live reconciliation — after the 19:50 UTC check
+
+A fresh read-only query against the active project reconfirmed the live billing schema and current aggregate counts:
+
+- `invoices.total` is a **generated ALWAYS** numeric column. This supersedes the earlier note in section 8 that described it as an ordinary numeric column; the earlier inventory was stale.
+- 21 payment rows and 0 receipt rows.
+- 0 payments reference a missing invoice.
+- 0 invoices have a NULL total.
+- 0 invoices differ from `subtotal - discount_amount + fee`.
+
+No payment or receipt rows were changed. The generated-column result also means browser and server invoice creation must omit `total` from INSERT/UPDATE payloads and let PostgreSQL calculate it.
+
+A read-only check of `whatsapp_broadcast_logs` found 156 rows: 151 `queued` and 5 `sent`. This is an acceptance/logging count, not a delivery count. See `docs/whatsapp-delivery-status-audit-2026-12-28.md` for the queue-status issue and the safe follow-up design.
+
+No SQL writes, Auth changes, Edge Function deployments, merges, or production deployments were performed in this reconciliation.
