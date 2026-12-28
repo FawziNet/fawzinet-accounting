@@ -235,7 +235,7 @@ create policy collector_read_self on public.collectors for select to authenticat
 using (company_id=private.current_company_id() and auth_user_id=(select auth.uid()) and is_active);
 
 create policy collector_read_assigned_customers on public.customers for select to authenticated
-using (private.collector_can_access_customer(id,company_id,true));
+using (private.collector_can_access_customer(id,company_id,private.has_collector_permission(company_id,'view_only_due_invoices')));
 
 create policy collector_read_assigned_services on public.customer_services for select to authenticated
 using (company_id=private.current_company_id() and exists (
@@ -254,7 +254,7 @@ using (company_id=private.current_company_id() and exists (
 create policy collector_read_assigned_due_invoices on public.invoices for select to authenticated
 using (company_id=private.current_company_id()
   and coalesce(amount_paid,0)<coalesce(total,0)
-  and private.collector_can_access_customer(customer_id,company_id,true));
+  and private.collector_can_access_customer(customer_id,company_id,private.has_collector_permission(company_id,'view_only_due_invoices')));
 
 create policy collector_read_assigned_invoice_items on public.invoice_items for select to authenticated
 using (company_id=private.current_company_id() and exists (
@@ -324,7 +324,7 @@ $$;
 create or replace function public.collector_can_view_customer(p_customer_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
-  select private.collector_can_access_customer(p_customer_id,private.current_company_id(),true);
+  select private.collector_can_access_customer(p_customer_id,private.current_company_id(),private.has_collector_permission(private.current_company_id(),'view_only_due_invoices'));
 $$;
 
 create or replace function public.collector_wallet_balance(p_collector_id uuid)
@@ -336,6 +336,8 @@ as $$
     and w.company_id=private.current_company_id()
     and (private.has_company_role(w.company_id,array['company_admin'])
       or p_collector_id=public.current_fawzinet_collector_id()
+      or (private.has_company_role(w.company_id,array['collector_supervisor'])
+        and private.has_collector_permission(w.company_id,'is_super_collector'))
       or private.has_active_support_session(w.company_id));
 $$;
 
