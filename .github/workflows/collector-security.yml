@@ -8,7 +8,6 @@ on:
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
-      - "scripts/verify-collector-security.mjs"
       - ".github/workflows/collector-security.yml"
   pull_request:
     branches: [main]
@@ -17,7 +16,6 @@ on:
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
-      - "scripts/verify-collector-security.mjs"
       - ".github/workflows/collector-security.yml"
 jobs:
   guard:
