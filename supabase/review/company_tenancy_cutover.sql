@@ -277,6 +277,29 @@ using (company_id=private.current_company_id() and collector_id in (
     and c.company_id=collector_wallet_transactions.company_id and c.is_active
 ));
 
+-- Approved read-only supervisor monitoring within the current ISP company.
+-- No customer reassignment, collector edits, settlements, or settings access.
+create policy supervisor_read_company_collectors on public.collectors for select to authenticated
+using (
+  company_id=private.current_company_id()
+  and private.has_company_role(company_id,array['collector_supervisor'])
+  and private.has_collector_permission(company_id,'is_super_collector')
+);
+
+create policy supervisor_read_company_payments on public.payments for select to authenticated
+using (
+  company_id=private.current_company_id()
+  and private.has_company_role(company_id,array['collector_supervisor'])
+  and private.has_collector_permission(company_id,'is_super_collector')
+);
+
+create policy supervisor_read_company_wallet on public.collector_wallet_transactions for select to authenticated
+using (
+  company_id=private.current_company_id()
+  and private.has_company_role(company_id,array['collector_supervisor'])
+  and private.has_collector_permission(company_id,'is_super_collector')
+);
+
 create policy collector_read_own_receipts on public.receipts for select to authenticated
 using (company_id=private.current_company_id() and exists (
   select 1 from public.customers c join public.collectors col
