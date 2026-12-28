@@ -33,6 +33,7 @@ for (const key of [
   assert.ok(doc.includes(key), `Missing documented collector capability: ${key}`);
 }
 
+assert.match(sql, /app.allow_disposable_tenant_cutover/i, "Phase 1 must fail closed outside an explicitly authorized disposable test session");
 assert.match(sql, /create schema if not exists private/i);
 assert.match(sql, /set search_path = ''/i);
 assert.match(sql, /one_active_company_per_user/i);
