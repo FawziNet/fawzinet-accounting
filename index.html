@@ -266,7 +266,12 @@ const reminderDefaults={
   late:'مرحباً {name}، نود تذكيركم بوجود مبلغ مستحق قدره {amount} على اشتراككم. يرجى تسديده عبر Wish Money على الرقم {wish_money_phone} لتفادي انقطاع الخدمة. نشكر تعاونكم.'
 };
 function getReminderTemplates(){
- let saved={};try{saved=JSON.parse(localStorage.getItem('fawzinet_reminder_templates')||'{}')||{};}catch(e){}
+ const stored=companySettings?.message_templates||{};
+ const saved={
+  before:stored.reminder_before||'',
+  today:stored.reminder_today||'',
+  late:stored.reminder_late||''
+ };
  const result={...reminderDefaults,...saved};
  const payment='يرجى التسديد عبر Wish Money على الرقم {wish_money_phone}.';
  return Object.fromEntries(Object.entries(result).map(([key,value])=>{
@@ -344,9 +349,24 @@ window.createReminderList=type=>{
  const tableRows=rows.map(({c,due,key})=>['<b>'+esc(c.name)+'</b>',esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill">'+(key==='today'?'موعد التحصيل اليوم':key==='before'?'موعد التحصيل قريب':'مبلغ مستحق')+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\''+c.id+'\',\''+key+'\')">واتساب</button>']);
  $('content').innerHTML='<div class="panel"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><h3>قائمة '+(pending?'Pending — غير مدفوع':'Partial — مدفوع جزئياً')+'</h3><button class="secondary" onclick="render()">رجوع</button></div><p class="muted">المشتركين الفعّالين ضمن أيام التحصيل من '+from+' إلى '+to+' فقط.</p><div class="cards">'+card('عدد المشتركين',rows.length,'red')+card('إجمالي المتبقي',money(rows.reduce((n,x)=>n+x.due,0)))+'</div><div style="margin:12px 0"><button '+(rows.length?'':'disabled')+' onclick="startBulkReminders(\''+type+'\')">ابدأ إرسال رسائل واتساب بالتتابع</button></div>'+table(['المشترك','الهاتف','يوم التحصيل','حالة التذكير','المبلغ المستحق',''],tableRows)+'</div>';
 };
-window.saveReminderTemplates=()=>{
- const values={before:$('reminder_before')?.value||'',today:$('reminder_today')?.value||'',late:$('reminder_late')?.value||''};
- localStorage.setItem('fawzinet_reminder_templates',JSON.stringify(values));alert('تم حفظ القوالب على هذا الجهاز والمتصفح.');
+window.saveReminderTemplates=async()=>{
+ if(!companySettings){alert('إعدادات الشركة غير متاحة.');return;}
+ const current=companySettings.message_templates||{};
+ const values={
+  ...current,
+  reminder_before:$('reminder_before')?.value||'',
+  reminder_today:$('reminder_today')?.value||'',
+  reminder_late:$('reminder_late')?.value||''
+ };
+ const {data,error}=await db.rpc('update_my_company_settings',{
+  p_wish_money_phone:companySettings.wish_money_phone||'',
+  p_whatsapp_sender_phone:companySettings.whatsapp_sender_phone||'',
+  p_whatsapp_provider_instance:companySettings.whatsapp_provider_instance||'',
+  p_message_templates:values
+ });
+ if(error){alert('تعذّر حفظ قوالب الشركة: '+error.message);return;}
+ companySettings.message_templates=values;
+ alert('تم حفظ قوالب الرسائل ضمن إعدادات شركتك.');
 };
 function reminderMessage(c,key,due){
  const t=getReminderTemplates(),date=new Date().toLocaleDateString('en-GB');
