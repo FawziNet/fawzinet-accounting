@@ -5,6 +5,19 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const collectorsSql = read("../supabase/collectors.sql");
 const permissionsSql = read("../supabase/collector_permissions.sql");
 const provision = read("../supabase/functions/create-collector/index.ts");
+const app = read("../index.html");
+assert.doesNotMatch(app, /data-page="whatsapp-broadcast"|page\s*===\s*[\x27"]whatsapp-broadcast[\x27"]|let\s+broadcastSearch\s*=/,
+  "WhatsApp Broadcast UI/module must remain removed");
+assert.match(app, /archive:cache\.customers\.filter\(c=>c\.is_active===false\)\.length\}/,
+  "Archive navigation count must use the customer count");
+assert.doesNotMatch(app, /is_active===false\)\.length\.length/,
+  "Archive navigation count must not contain a double length access");
+assert.match(app, /onclick="printReceipt\(\)"/,
+  "Office collection receipt must retain its print action");
+assert.match(app, /إرسال الإيصال عبر واتساب/,
+  "Receipt WhatsApp action must remain available as a separate optional action");
+assert.doesNotMatch(app, /update\(\{\s*amount_paid/,
+  "Browser must not compete with the database payment trigger for invoice totals");
 
 const executableSql = /\b(?:CREATE|ALTER|DROP|GRANT|REVOKE)\s+(?:TABLE|POLICY|FUNCTION|ROLE|INDEX|TRIGGER|TYPE|SCHEMA)\b/i;
 assert.equal(executableSql.test(collectorsSql), false,
