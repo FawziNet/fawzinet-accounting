@@ -16,6 +16,10 @@ assert.match(app, /onclick="printReceipt\(\)"/,
   "Office collection receipt must retain its print action");
 assert.match(app, /إرسال الإيصال عبر واتساب/,
   "Receipt WhatsApp action must remain available as a separate optional action");
+assert.match(app, /value:\x27قبض بالمكتب\x27,label:\x27قبض بالمكتب — إيصال مع خيار الطباعة وواتساب\x27/,
+  "Office payment must keep receipt actions optional");
+assert.match(app, /value:\x27Wish Money\x27,label:\x27Wish Money — إيصال مع خيار الطباعة وواتساب\x27/,
+  "Wish Money payment must keep receipt actions optional");
 assert.doesNotMatch(app, /update\(\{\s*amount_paid/,
   "Browser must not compete with the database payment trigger for invoice totals");
 assert.match(app, /let modalSaving=false;[\s\S]*?if\(modalSaving\)return[;\s\S]*?saveButton\.disabled=true[;\s\S]*?finally\{modalSaving=false;saveButton\.disabled=false;/,
