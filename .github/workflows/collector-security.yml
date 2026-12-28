@@ -1,4 +1,5 @@
 name: Collector security guard
+# Includes static review checks for the Phase 1 ISP company-tenancy draft.
 on:
   push:
     branches: [main, feature/collector-management-permissions]
