@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     permissions[key] = value === true;
   }
   if (name.length < 2 || name.length > 120) return json({ error: "Collector name must contain 2 to 120 characters." }, 400);
-  if (!/^\\S+@\\S+\\.\\S+$/.test(email)) return json({ error: "A valid login email is required." }, 400);
+  if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: "A valid login email is required." }, 400);
   if (password.length < 8 || password.length > 128) return json({ error: "Password must contain 8 to 128 characters." }, 400);
   if (role !== "collector" && role !== "collector_supervisor") {
     return json({ error: "Only Collector or Collector Supervisor accounts may be created." }, 400);
