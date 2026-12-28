@@ -50,6 +50,8 @@ assert.doesNotMatch(app, /from\('collectors'\)\.update\(\{permissions\}\)/,
   "Browser must not write collector permissions directly");
 assert.doesNotMatch(app, /from\('collectors'\)\.delete\(/,
   "Collector accounts must be deactivated, never hard-deleted from the browser");
+assert.match(tenancyCutover, /create or replace function private\.prevent_company_collector_hard_delete[\s\S]*?Collector accounts must be deactivated, not deleted/,
+  "The database must reject hard deletion of collector history");
 assert.match(app, /value:'collector_supervisor'/,
   "Collector Supervisor must be an optional company-scoped role");
 assert.match(app, /collectorPermissionFields\(\{\}\)/,
