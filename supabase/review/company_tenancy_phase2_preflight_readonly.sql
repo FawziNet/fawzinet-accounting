@@ -24,7 +24,19 @@ select
   (select count(*) from payments) as payment_count,
   (select count(*) from receipts) as receipt_count;
 
--- 3) Confirm existing relationship constraints before composite-FK design.
+-- 3) Verify collector-to-Auth email mapping readiness without exposing email addresses.
+-- Exact normalized email match is evidence for review, not automatic permission to link.
+select
+  count(*) as collector_rows,
+  count(*) filter (where c.auth_user_id is not null) as already_linked,
+  count(*) filter (where nullif(trim(c.login_email), '') is not null) as collectors_with_login_email,
+  count(*) filter (where u.id is not null) as exact_auth_email_matches,
+  count(distinct u.id) filter (where u.id is not null) as distinct_matched_auth_users,
+  count(*) filter (where u.id is not null and u.email_confirmed_at is not null) as confirmed_exact_matches
+from public.collectors c
+left join auth.users u on lower(trim(u.email)) = lower(trim(c.login_email));
+
+-- 4) Confirm existing relationship constraints before composite-FK design.
 select
   conrelid::regclass as child_table,
   conname,
@@ -34,7 +46,7 @@ where contype = 'f'
   and connamespace = 'public'::regnamespace
 order by conrelid::regclass::text, conname;
 
--- 4) Detect orphan references (expected zero while current FKs are valid).
+-- 5) Detect orphan references (expected zero while current FKs are valid).
 select 'customer_services.customer_id' as relation, count(*) as orphan_rows
 from customer_services cs left join customers c on c.id = cs.customer_id where c.id is null
 union all
@@ -57,10 +69,10 @@ select 'payments.collector_id', count(*)
 from payments p left join collectors c on c.id = p.collector_id where p.collector_id is not null and c.id is null
 union all
 select 'receipts.invoice_id', count(*)
-from receipts r left join invoices i on i.id = r.invoice_id where i.id is null
+from receipts r left join invoices i on i.id = r.invoice_id where r.invoice_id is not null and i.id is null
 union all
 select 'receipts.customer_id', count(*)
-from receipts r left join customers c on c.id = r.customer_id where c.id is null
+from receipts r left join customers c on c.id = r.customer_id where r.customer_id is not null and c.id is null
 union all
 select 'collector_wallet_transactions.collector_id', count(*)
 from collector_wallet_transactions w left join collectors c on c.id = w.collector_id where c.id is null
@@ -71,7 +83,7 @@ union all
 select 'whatsapp_broadcast_logs.customer_id', count(*)
 from whatsapp_broadcast_logs w left join customers c on c.id = w.customer_id where w.customer_id is not null and c.id is null;
 
--- 5) Inspect current generated-column metadata; do not insert invoices.total.
+-- 6) Inspect current generated-column metadata; do not insert invoices.total.
 select
   column_name,
   is_generated,
