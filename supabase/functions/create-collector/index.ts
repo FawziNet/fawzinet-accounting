@@ -43,23 +43,37 @@ Deno.serve(async (req) => {
   if (roleError) return json({ error: roleError.message }, 500);
   if (callerCollector) return json({ error: "Collectors cannot create accounts." }, 403);
 
-  let body: { collector_id?: string } = {};
+  let body: { collector_id?: string; email?: string; password?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const collectorId = String(body.collector_id || "");
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
   if (!collectorId) return json({ error: "collector_id is required" }, 400);
+  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    return json({ error: "Enter a valid collector login email." }, 400);
+  }
 
   const { data: collector, error: collectorError } = await admin
-    .from("collectors").select("id,name,is_active,auth_user_id")
+    .from("collectors").select("id,name,is_active,auth_user_id,login_email")
     .eq("id", collectorId).maybeSingle();
   if (collectorError) return json({ error: collectorError.message }, 500);
-  if (!collector || collector.is_active === false) return json({ error: "Collector not found or inactive" }, 404);
-  if (collector.auth_user_id) return json({ error: "This collector already has a login." }, 409);
+  if (!collector || collector.is_active === false) return json({ error: "Collector not found or inactive." }, 404);
+  if (!collector.auth_user_id && password.length < 8) {
+    return json({ error: "A password of at least 8 characters is required for a new collector login." }, 400);
+  }
+  if (collector.auth_user_id && password && password.length < 8) {
+    return json({ error: "A new password must contain at least 8 characters." }, 400);
+  }
 
-  const localPart = collectorId.replaceAll("-", "").slice(0, 12);
-  const email = `collector-${localPart}@login.fawzinet.local`;
-  const bytes = new Uint8Array(18);
-  crypto.getRandomValues(bytes);
-  const password = Array.from(bytes, b => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$"[b % 60]).join("");
+  if (collector.auth_user_id) {
+    const updates: { email: string; email_confirm: boolean; password?: string } = { email, email_confirm: true };
+    if (password) updates.password = password;
+    const { data, error } = await admin.auth.admin.updateUserById(collector.auth_user_id, updates);
+    if (error || !data.user) return json({ error: error?.message || "Could not update collector login." }, 400);
+    const { error: linkError } = await admin.from("collectors").update({ login_email: email }).eq("id", collectorId);
+    if (linkError) return json({ error: linkError.message }, 500);
+    return json({ collector_id: collectorId, email, updated: true });
+  }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
@@ -67,7 +81,7 @@ Deno.serve(async (req) => {
     email_confirm: true,
     user_metadata: { role: "collector", collector_id: collectorId },
   });
-  if (createError || !created.user) return json({ error: createError?.message || "Could not create auth user" }, 400);
+  if (createError || !created.user) return json({ error: createError?.message || "Could not create collector login." }, 400);
 
   const { error: linkError } = await admin.from("collectors")
     .update({ auth_user_id: created.user.id, login_email: email })
@@ -77,7 +91,7 @@ Deno.serve(async (req) => {
     return json({ error: linkError.message }, 500);
   }
 
-  return json({ collector_id: collectorId, email, password });
+  return json({ collector_id: collectorId, email, created: true });
 });
 
 function json(body: unknown, status = 200) {
