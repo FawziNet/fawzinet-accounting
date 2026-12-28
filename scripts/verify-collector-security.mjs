@@ -102,6 +102,10 @@ assert.match(app, /db\.functions\.invoke\('create-company'/,
   "Platform company creation must use the protected Edge Function");
 assert.match(app, /db\.rpc\('get_my_company_settings'/,
   "Company settings must load from the authenticated tenant settings RPC");
+assert.match(app, /companyAdminSettingsAccess\?reminderTemplatesEditor\(\)\+outageMessagesEditor\(\)/,
+  "Only company admins may edit reminder templates or launch network-wide outage broadcasts");
+assert.match(app, /db\.rpc\('update_my_company_settings'/,
+  "Reminder and outage templates must persist in company-scoped database settings, not browser-only storage");
 assert.match(app, /db\.rpc\('update_my_company_settings'/,
   "Company settings must save through the server-side tenant RPC");
 
