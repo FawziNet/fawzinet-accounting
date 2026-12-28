@@ -52,6 +52,12 @@ assert.doesNotMatch(app, /from\('collectors'\)\.delete\(/,
   "Collector accounts must be deactivated, never hard-deleted from the browser");
 assert.match(app, /value:'collector_supervisor'/,
   "Collector Supervisor must be an optional company-scoped role");
+assert.match(app, /collectorPermissionFields\(\{\}\)/,
+  "Collector creation must expose the seven independent permission switches");
+assert.match(tenancyCutover, /collector_can_access_customer\(id,company_id,private\.has_collector_permission\(company_id,'view_only_due_invoices'\)\)/,
+  "The due-only switch must control assigned-customer visibility on the server");
+assert.match(tenancyCutover, /private\.has_company_role\(w\.company_id,array\['collector_supervisor'\]\)[\s\S]*?private\.has_collector_permission\(w\.company_id,'is_super_collector'\)/,
+  "Supervisor wallet totals must remain read-only and require the supervisor switch");
 
 assert.match(app, /db\.functions\.invoke\('create-collector'/,
   "New collector accounts must be created through the tenant-authorized Edge Function");
