@@ -41,6 +41,11 @@ end $bootstrap$;
 insert into private.company_settings(company_id)
 select company_id from _fawzinet_tenant_bootstrap
 on conflict (company_id) do nothing;
+-- Preserve the existing FawziNet payment destination; other ISPs start with their own blank setting.
+update private.company_settings
+set wish_money_phone='78946047'
+where company_id=(select company_id from _fawzinet_tenant_bootstrap)
+  and wish_money_phone is null;
 
 -- Backfill the existing single-tenant records without changing their business data.
 do $$
