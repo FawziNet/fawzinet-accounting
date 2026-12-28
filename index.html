@@ -149,7 +149,7 @@ async function renderCompanySettings(container){
 }
 window.saveCompanySettings=async()=>{
  let templates={};try{templates=JSON.parse($('companyMessageTemplates').value||'{}');}catch(_){alert('قوالب الرسائل يجب أن تكون JSON صحيحة.');return;}
- const {data,error}=await db.rpc('update_my_company_settings',{p_wish_money_phone:$('companyWishPhone').value.trim(),p_whatsapp_sender_phone:$('companyWhatsAppPhone').value.trim(),p_whatsapp_provider_instance:$('companyWhatsAppInstance').value.trim(),p_message_templates:templates});
+ const {data,error}=await db.rpc('update_my_company_settings',{p_wish_money_phone:$('companyWishPhone').value.trim(),p_whatsapp_sender_phone:$('companyWhatsAppPhone').value.trim(),p_whatsapp_provider_instance:$('companyWhatsAppInstance').value.trim(),p_whatsapp_secret_name:$('companyWhatsAppSecretName').value.trim(),p_message_templates:templates});
  if(error){alert('تعذّر حفظ إعدادات الشركة: '+error.message);return;}
  alert(data?'تم حفظ إعدادات الشركة.':'لم يتم العثور على إعدادات لهذه الشركة.');
 };
@@ -362,6 +362,7 @@ window.saveReminderTemplates=async()=>{
   p_wish_money_phone:companySettings.wish_money_phone||'',
   p_whatsapp_sender_phone:companySettings.whatsapp_sender_phone||'',
   p_whatsapp_provider_instance:companySettings.whatsapp_provider_instance||'',
+  p_whatsapp_secret_name:companySettings.whatsapp_secret_name||'',
   p_message_templates:values
  });
  if(error){alert('تعذّر حفظ قوالب الشركة: '+error.message);return;}
