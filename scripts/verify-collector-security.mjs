@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const collectorsSql = read("../supabase/collectors.sql");
 const permissionsSql = read("../supabase/collector_permissions.sql");
+const searchPathHardeningSql = read("../supabase/harden_prevent_delete_linked_collector_search_path.sql");
 const provision = read("../supabase/functions/create-collector/index.ts");
 const app = read("../index.html");
 assert.doesNotMatch(app, /data-page="whatsapp-broadcast"|page\s*===\s*[\x27"]whatsapp-broadcast[\x27"]|let\s+broadcastSearch\s*=/,
@@ -30,6 +31,11 @@ assert.equal(executableSql.test(collectorsSql), false,
   "Legacy collectors.sql must remain non-executable until tenant RLS is ready");
 assert.equal(executableSql.test(permissionsSql), false,
   "Legacy collector_permissions.sql must remain non-executable until tenant RLS is ready");
+
+assert.match(searchPathHardeningSql, /ALTER FUNCTION public\\.prevent_delete_linked_collector\\(\\)\\s+SET search_path = '';/i,
+  "The isolated linked-collector trigger hardening must pin an empty search_path");
+assert.doesNotMatch(searchPathHardeningSql, /\\b(?:CREATE|DROP)\\s+(?:TABLE|POLICY|FUNCTION|TRIGGER)\\b/i,
+  "The isolated search_path hardening must not replace schema objects or trigger behavior");
 
 assert.match(app, /window\.openCollectorPermissions=async id=>\{[\s\S]*?classList\.add\('hidden'\)[\s\S]*?type="checkbox" disabled/,
   "Collector permissions must be read-only until server-side enforcement exists");
