@@ -18,6 +18,9 @@ on:
     paths:
       - "index.html"
       - "scripts/verify-collector-security.mjs"
+      - "scripts/verify-company-tenancy-phase1.mjs"
+      - "supabase/review/company_tenancy_phase1.sql"
+      - "docs/company-tenancy-phase1.md"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
