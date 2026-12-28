@@ -154,3 +154,29 @@ This reconciliation is metadata/catalog evidence only. No SQL writes, migration 
 ### Clarification on partial grant hardening
 
 The repository README records that the TRUNCATE/TRIGGER hardening for `invoices` and `payments` was manually applied to the live project. The latest live ACL query independently confirms those two tables no longer grant these privileges to the inspected API roles. The review-only SQL file covers all 11 tables, but it has not been applied in full: the remaining 9 tables listed above still grant TRUNCATE and TRIGGER to API roles. Do not re-run the full script blindly; first review the remaining service-role dependencies and test the intended grants in a disposable development environment.
+
+
+## 11. Cross-schema inventory reconciliation — read-only, 2026-12-28
+
+A separate catalog pass covered every non-system schema (not only `public`). The database exposes these nine schemas: `auth`, `extensions`, `graphql`, `graphql_public`, `public`, `realtime`, `storage`, `supabase_migrations`, and `vault`.
+
+Relations found in the inspected schemas:
+- `auth`: 27 tables.
+- `extensions`: 2 views.
+- `public`: 11 tables.
+- `realtime`: 1 partitioned table and 2 tables.
+- `storage`: 10 tables.
+- `supabase_migrations`: 1 table.
+- `vault`: 1 table and 1 view.
+
+Additional findings:
+- No Auth schema triggers were found.
+- No Storage buckets and no Storage RLS policies were found.
+- `pg_cron` is not installed, so there is no pg_cron job inventory to inspect.
+- The public schema contains 9 routines; 6 are SECURITY DEFINER and all 6 are executable by `authenticated`.
+- Supabase Security Advisor reports those 6 SECURITY DEFINER routines as callable by signed-in users, plus one mutable-search_path warning for `prevent_delete_linked_collector()`, and a warning that leaked-password protection is disabled.
+- `collector_record_payment()` validates invoice ownership by assigned collector and prevents overpayment, but does **not** check the collector's `allow_partial_collect` permission before accepting a partial amount.
+- `collector_can_view_customer()` checks assignment and outstanding invoice presence, but it does not consult a typed permission record; this confirms the current permission UI is not a complete server authorization layer.
+- `admin_settle_collector()` and `is_fawzinet_admin()` remain tied to the single FawziNet admin identity. They must be redesigned around company membership/platform roles before any multi-tenant rollout.
+
+No secrets, Vault values, Auth password hashes, or customer financial rows were read by this catalog pass. This is metadata and routine-definition review only. No database writes or configuration changes were made.
