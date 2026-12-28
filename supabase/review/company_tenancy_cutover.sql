@@ -181,7 +181,7 @@ end $$;
 create or replace function private.collector_can_access_customer(
   p_customer_id uuid,p_company_id uuid,p_due_only boolean default true
 ) returns boolean language sql stable security definer set search_path=''
-as $
+as $collector_access$
   select exists (
     select 1 from public.customers c
     join public.collectors col on col.id=c.collector_id and col.company_id=c.company_id
@@ -194,7 +194,7 @@ as $
           and coalesce(i.amount_paid,0)<coalesce(i.total,0)
       ))
   );
-$;
+$collector_access$;
 revoke all on function private.collector_can_access_customer(uuid,uuid,boolean) from public,anon;
 grant execute on function private.collector_can_access_customer(uuid,uuid,boolean) to authenticated;
 
