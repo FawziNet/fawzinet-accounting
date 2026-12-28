@@ -43,9 +43,11 @@ All capabilities are default-deny: missing, null, malformed, unknown, or inactiv
 | `can_view_transactions_mobile` | Collector can view their permitted transaction history in F-K Solution. | Scoped transaction RPC/API; verify active collector, company, own collector ID, and this capability. |
 | `is_super_collector` | Collector receives only the separately enumerated supervisor actions approved for their own company. | Define a finite action allowlist and check it per operation. It never grants company-admin or platform access. |
 
-### Unresolved product policy
+### Approved supervisor scope
 
-The exact supervisor action list for `is_super_collector` is not specified in the available approved requirements. Until explicitly defined, it grants no additional actions (default-deny); do not infer powers such as reassignment, collector management, pricing, or financial settlement.
+The user-approved `جابي مشرف` is an optional, company-scoped collector role. When the membership role is `collector_supervisor` and the `is_super_collector` switch is ON, the supervisor may **view other collectors in that same company and monitor their collection/payment and wallet activity**.
+
+This is read-only monitoring. It does not grant customer/subscriber reassignment, editing or deactivating collectors, creating accounts, changing permissions, settling wallets, editing invoices/payments, pricing, services, company settings, WhatsApp settings, or any platform/cross-company access. These actions remain denied. The supervisor cannot view another company's records. The seven independent permission switches retain their own meanings; `is_super_collector` is the gate for this read-only supervisor visibility.
 
 ## 4. Application workflow mapping
 
