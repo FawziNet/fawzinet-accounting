@@ -313,7 +313,7 @@ window.sendCustomerReminder=async(id,key)=>{
  const unpaid=cache.invoices.filter(v=>v.customer_id===id).filter(v=>{const total=Number(v.total)||0,paid=Number(v.amount_paid)||0;return paid<=0&&total-paid>0;});
  if(!unpaid.length){alert('لن تُرسل رسالة: هذا المشترك لا يملك فاتورة Pending غير مدفوعة.');return;}
  const due=unpaid.reduce((n,v)=>n+Math.max(0,(Number(v.total||0)-Number(v.amount_paid||0))),0);
- try{await sendWhatsAppMessage({phone:c.phone,message:reminderMessage(c,key,due),customer:c,source:'reminder'});const button=[...document.querySelectorAll('button')].find(b=>b.getAttribute('onclick')?.includes("sendCustomerReminder('"+id+"'"));if(button){const row=button.closest('tr');if(row)row.remove();}alert('تم قبول طلب إرسال التذكير إلى '+c.name+' من Hypersender.');}
+ try{await sendWhatsAppMessage({phone:c.phone,message:reminderMessage(c,key,due),customer:c,source:'reminder'});const button=[...document.querySelectorAll('button')].find(b=>b.getAttribute('onclick')?.includes("sendCustomerReminder('"+id+"'"));if(button){button.disabled=true;button.textContent='قُبل الطلب — الوصول غير مؤكد';button.title='Hypersender قبل الطلب في قائمة الانتظار، ولم يصل تأكيد التسليم بعد.';}alert('قُبل طلب التذكير إلى '+c.name+' في قائمة انتظار Hypersender. هذا لا يؤكد وصول الرسالة. لن نعيد الإرسال تلقائياً لتجنّب التكرار.');}
  catch(e){alert('تعذّر إرسال التذكير: '+(e.message||e));}
 };
 window.startBulkReminders=async type=>{
@@ -325,10 +325,10 @@ window.startBulkReminders=async type=>{
  for(const {c,due,key} of rows){
   try{await sendWhatsAppMessage({phone:c.phone,message:reminderMessage(c,key,due),customer:c,source:'reminder'});accepted++;}
   catch(e){failed++;console.warn('Reminder failed for '+c.name,e);}
-  status.textContent='قُبل '+accepted+' | فشل '+failed+' من '+rows.length;
+  status.textContent='قُبل في قائمة الانتظار: '+accepted+' | فشل: '+failed+' من '+rows.length+' — القبول لا يؤكد التسليم.';
   await new Promise(resolve=>setTimeout(resolve,650));
  }
- await loadAll();alert('انتهى إرسال التذكيرات. قُبل '+accepted+' طلباً وفشل '+failed+'. قبول الطلب لا يعني تأكيد وصول الرسالة.');
+ await loadAll();alert('انتهت محاولة إرسال التذكيرات. قُبل في قائمة الانتظار '+accepted+' طلباً وفشل '+failed+'. لا يوجد تأكيد تسليم من المزود؛ لن نعتبر الطلبات المقبولة رسائل وصلت.');
 };
 
 
