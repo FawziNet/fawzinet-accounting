@@ -41,7 +41,7 @@ begin
   end if;
   begin
     insert into public.customers(company_id, name)
-    values (:'fawzinet_company_id'::uuid,'Forged cross-company row');
+    values (current_setting('test.fawzinet_company_id')::uuid,'Forged cross-company row');
     raise exception 'Cross-company insert unexpectedly succeeded';
   exception when raise_exception then
     if sqlerrm = 'Cross-company insert unexpectedly succeeded' then raise; end if;
@@ -64,7 +64,7 @@ do $$
 begin
   begin
     insert into public.invoices(invoice_number,customer_id,subtotal)
-    values ('SECOND-CROSS-REF', :'fawzinet_customer_id'::uuid,30);
+    values ('SECOND-CROSS-REF', current_setting('test.fawzinet_customer_id')::uuid,30);
     raise exception 'Cross-company invoice/customer reference unexpectedly succeeded';
   exception when foreign_key_violation then
     null;
