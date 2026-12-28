@@ -1,5 +1,5 @@
 name: Collector security guard
-# Includes static review checks for tenancy drafts and SQL safety guards.
+# Includes static review checks and disposable PostgreSQL tenant-isolation smoke tests.
 on:
   push:
     branches: [main, feature/collector-management-permissions]
