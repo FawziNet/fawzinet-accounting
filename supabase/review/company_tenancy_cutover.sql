@@ -346,6 +346,62 @@ grant execute on function private.platform_create_company(text,text,uuid) to aut
 -- New collector identities must be created by a later company-scoped Edge Function.
 
 
+-- Secure collector provisioning. Auth user creation is performed by the Edge Function;
+-- this RPC binds that identity to the caller's server-derived company.
+create or replace function public.create_company_collector(
+  p_new_user_id uuid,
+  p_name text,
+  p_phone text,
+  p_login_email text,
+  p_role text default 'collector',
+  p_permissions jsonb default null
+) returns uuid
+language plpgsql security definer set search_path=''
+as $create_company_collector$
+declare
+  v_company uuid;
+  v_collector_id uuid;
+  v_permissions jsonb;
+  v_auth_email text;
+begin
+  v_company := private.current_company_id();
+  if v_company is null or not private.has_company_role(v_company,array['company_admin']) then
+    raise exception 'Company Admin permission required to create collectors';
+  end if;
+  if p_new_user_id is null then raise exception 'New Auth user ID is required'; end if;
+  if p_role not in ('collector','collector_supervisor') then
+    raise exception 'Only Collector or Collector Supervisor accounts may be created';
+  end if;
+  if p_name is null or length(btrim(p_name)) not between 2 and 120 then
+    raise exception 'Collector name must contain 2 to 120 characters';
+  end if;
+  if p_login_email is null or position('@' in p_login_email)=0 then
+    raise exception 'A valid collector login email is required';
+  end if;
+  select lower(u.email) into v_auth_email from auth.users u
+    where u.id=p_new_user_id and u.email_confirmed_at is not null;
+  if v_auth_email is null or v_auth_email<>lower(btrim(p_login_email)) then
+    raise exception 'Collector Auth identity does not match the confirmed login email';
+  end if;
+  v_permissions := coalesce(p_permissions,
+    '{"view_only_due_invoices":false,"view_dashboard_values":false,"can_create_invoice":false,"allow_partial_collect":false,"can_create_invoice_with_auto_renew":false,"can_view_transactions_mobile":false,"is_super_collector":false}'::jsonb);
+  if p_role='collector_supervisor' then
+    v_permissions := jsonb_set(v_permissions,'{is_super_collector}','true'::jsonb,true);
+  else
+    v_permissions := jsonb_set(v_permissions,'{is_super_collector}','false'::jsonb,true);
+  end if;
+  insert into private.company_memberships(company_id,user_id,role,is_active,permissions)
+    values(v_company,p_new_user_id,p_role,true,v_permissions);
+  insert into public.collectors(company_id,name,phone,is_active,auth_user_id,login_email)
+    values(v_company,btrim(p_name),nullif(btrim(p_phone),''),true,p_new_user_id,lower(btrim(p_login_email)))
+    returning id into v_collector_id;
+  insert into private.tenant_audit_events(company_id,actor_user_id,action,target_table,target_id,outcome)
+    values(v_company,(select auth.uid()),'collector.created','public.collectors',v_collector_id::text,'success');
+  return v_collector_id;
+end $create_company_collector$;
+revoke all on function public.create_company_collector(uuid,text,text,text,text,jsonb) from public,anon;
+grant execute on function public.create_company_collector(uuid,text,text,text,text,jsonb) to authenticated;
+
 -- Platform support is explicit, scoped to one company, reason-recorded and time-limited.
 create or replace function private.platform_start_support_session(p_company_id uuid,p_reason text)
 returns uuid language plpgsql security definer set search_path=''
