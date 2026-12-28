@@ -72,3 +72,8 @@ The current app's `loadAll()` reads all rows from the listed operational tables 
 - No SQL has been run against Supabase.
 - No data has been changed or deleted.
 - No Auth user, Edge Function deployment, Vercel deployment, branch merge, or production change has occurred.
+
+
+## Company contact and Wish Money number — confirmed requirement
+
+During company creation/editing, collect the company's own Wish Money payment phone number. Store it on the company profile (recommended `companies.wish_money_phone`) and resolve it server-side when rendering approved payment/reminder templates. IssaNet customers must see IssaNet's number; FawziNet customers must see FawziNet's number. This is distinct from the WhatsApp sender/provider account and credentials. Never fall back to another company's number. Normalize and validate the number and audit changes.
