@@ -88,7 +88,7 @@ values (:'second_company_id'::uuid,'SECOND-ISP-001',
   (select id from public.customers where name='Assigned Second ISP Customer'),30);
 set role authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
-do $
+do $collector_test$
 begin
   if (select count(*) from public.customers) <> 1 then
     raise exception 'Collector must see only their assigned customer';
@@ -102,14 +102,14 @@ begin
   if (select count(*) from public.customers where name='FawziNet Customer') <> 0 then
     raise exception 'Collector can see FawziNet customer data';
   end if;
-end $;
+end $collector_test$;
 update public.customers set notes='unauthorized edit' where name='Assigned Second ISP Customer';
-do $
+do $collector_update_test$
 begin
   if exists(select 1 from public.customers where notes='unauthorized edit') then
     raise exception 'Collector unexpectedly updated customer data';
   end if;
-end $;
+end $collector_update_test$;
 
 -- Platform owner must explicitly open a reason-recorded support session to inspect another ISP.
 select set_config('request.jwt.claim.sub','f4de7792-3589-4882-a033-3791fd4d7a9d',false);
