@@ -48,7 +48,7 @@ CREATE POLICY fawzinet_admin_all_collectors ON public.collectors
 
 CREATE POLICY collector_read_self ON public.collectors
   FOR SELECT TO authenticated
-  USING (auth_user_id = auth.uid());
+  USING (auth_user_id = auth.uid() AND is_active = true);
 
 COMMENT ON COLUMN public.collectors.permissions IS
 'Per-collector permissions controlled from the FawziNet Accounting browser admin.';
