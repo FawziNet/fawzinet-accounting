@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "scripts/verify-collector-security.mjs"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
