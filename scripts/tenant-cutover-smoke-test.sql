@@ -74,21 +74,21 @@ begin
   end;
 end $$;
 
--- Collector accounts are isolated to their assigned customers and due invoices.
--- Seed a real collector as the trusted database owner, then test as that Auth user.
-reset role;
-insert into public.collectors(company_id,name,auth_user_id,is_active)
-values (:'second_company_id'::uuid,'Second ISP Collector','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
-insert into private.company_memberships(company_id,user_id,role,is_active)
-values (:'second_company_id'::uuid,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','collector',true);
+-- Collector accounts are created through the same company-admin-only RPC used by the Edge Function.
+insert into auth.users(id,email,email_confirmed_at)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','second-collector@example.test',now());
+select public.create_company_collector(
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'Second ISP Collector','+96170123456','second-collector@example.test','collector',null
+);
 insert into public.customers(company_id,name,collector_id)
 values (:'second_company_id'::uuid,'Assigned Second ISP Customer',
   (select id from public.collectors where auth_user_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'));
 insert into public.invoices(company_id,invoice_number,customer_id,subtotal)
 values (:'second_company_id'::uuid,'SECOND-ISP-001',
   (select id from public.customers where name='Assigned Second ISP Customer'),30);
-set role authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+set role authenticated;
 do $collector_test$
 begin
   if (select count(*) from public.customers) <> 1 then
