@@ -414,8 +414,8 @@ begin
   end if;
   v_templates:=coalesce(p_message_templates,'{}'::jsonb);
   if jsonb_typeof(v_templates)<>'object' then raise exception 'Message templates must be a JSON object'; end if;
-  if exists(select 1 from jsonb_object_keys(v_templates) k
-    where k not in ('reminder_before','reminder_today','reminder_late','payment_confirmation','outage','resolved')) then
+  if exists(select 1 from jsonb_object_keys(v_templates) as t(key)
+    where t.key not in ('reminder_before','reminder_today','reminder_late','payment_confirmation','outage','resolved')) then
     raise exception 'Unsupported message template key';
   end if;
   update private.company_settings
