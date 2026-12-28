@@ -62,7 +62,7 @@ assert.match(provision, /caller\.auth\.getUser\(\)/,
   "Collector provisioning must authenticate the caller from the bearer token");
 assert.match(provision, /admin\.auth\.admin\.createUser/,
   "Auth user creation must use the server-side Admin API");
-assert.match(provision, /admin\\.rpc\\("create_company_collector"/,
+assert.match(provision, /admin\.rpc\("create_company_collector"/,
   "Collector membership and company link must be created through the authorized database RPC");
 assert.match(provision, /Company ID must not be supplied by the browser/,
   "Collector provisioning must not trust a browser-supplied company ID");
@@ -72,8 +72,8 @@ assert.doesNotMatch(provision, /f4de7792-3589-4882-a033-3791fd4d7a9d|56fd8685-73
   "Collector provisioning must not rely on hard-coded administrator UUIDs");
 assert.match(tenancyCutover, /create or replace function public\.create_company_collector/,
   "The tenant cutover must provide a server-side collector provisioning RPC");
-assert.match(tenancyCutover, /private\.has_company_role\(v_company,array\['company_admin'\]\)/,
-  "Only the authenticated company admin may provision collectors");
+assert.match(tenancyCutover, /m.user_id=p_actor_user_id and m.is_active and m.role='company_admin'/,
+  "Only the authenticated company admin identity may provision collectors through the server boundary");
 assert.match(tenancyCutover, /p_role is null or p_role <> 'collector'/,
   "Collector provisioning must reject company-admin and platform-admin role escalation");
 assert.match(tenancyCutover, /insert into private\.company_memberships\(company_id,user_id,role,is_active,permissions\)/,
