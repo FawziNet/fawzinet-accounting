@@ -404,6 +404,28 @@ end $get_my_company_settings$;
 revoke all on function public.get_my_company_settings() from public,anon;
 grant execute on function public.get_my_company_settings() to authenticated;
 
+-- Safe company messaging profile for active company members; never exposes provider credentials.
+create or replace function public.get_my_company_messaging_profile()
+returns table(wish_money_phone text,message_templates jsonb)
+language plpgsql stable security definer set search_path=''
+as $get_my_company_messaging_profile$
+declare v_company uuid;
+begin
+  v_company:=private.current_company_id();
+  if v_company is null or not exists(
+    select 1 from private.company_memberships m
+    where m.company_id=v_company and m.user_id=(select auth.uid())
+      and m.is_active and m.role in ('company_admin','collector','collector_supervisor')
+  ) then
+    raise exception 'Active company membership required';
+  end if;
+  return query
+    select s.wish_money_phone,s.message_templates
+    from private.company_settings s where s.company_id=v_company;
+end $get_my_company_messaging_profile$;
+revoke all on function public.get_my_company_messaging_profile() from public,anon;
+grant execute on function public.get_my_company_messaging_profile() to authenticated;
+
 create or replace function public.update_my_company_settings(
   p_wish_money_phone text,
   p_whatsapp_sender_phone text,
