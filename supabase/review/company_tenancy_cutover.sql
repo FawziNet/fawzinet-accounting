@@ -185,6 +185,9 @@ as $collector_access$
   select exists (
     select 1 from public.customers c
     join public.collectors col on col.id=c.collector_id and col.company_id=c.company_id
+    join private.company_memberships m on m.user_id=col.auth_user_id
+      and m.company_id=col.company_id and m.is_active
+      and m.role in ('collector','collector_supervisor')
     where c.id=p_customer_id and c.company_id=p_company_id
       and col.auth_user_id=(select auth.uid()) and col.is_active
       and col.company_id=private.current_company_id()
