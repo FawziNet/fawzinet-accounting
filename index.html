@@ -257,7 +257,8 @@ window.createReminderList=type=>{
  const from=Number($('reminderDayFrom')?.value||reminderDayFrom),to=Number($('reminderDayTo')?.value||reminderDayTo);
  if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to){alert('اختار نطاق أيام صحيح.');return;}
  reminderDayFrom=from;reminderDayTo=to;
- if(type!=='pending'){alert('التذكيرات الجماعية مخصّصة فقط للمشتركين غير الدافعين ضمن Pending.');return;}\n const rows=reminderRows('pending'),pending=true;
+ if(type!=='pending'){alert('التذكيرات الجماعية مخصّصة فقط للمشتركين غير الدافعين ضمن Pending.');return;}
+ const rows=reminderRows('pending'),pending=true;
  const tableRows=rows.map(({c,due,key})=>['<b>'+esc(c.name)+'</b>',esc(c.phone||'—'),esc(c.collection_day||'—'),'<span class="pill">'+(key==='today'?'موعد التحصيل اليوم':key==='before'?'موعد التحصيل قريب':'مبلغ مستحق')+'</span>','<b>'+money(due)+'</b>','<button onclick="sendCustomerReminder(\''+c.id+'\',\''+key+'\')">واتساب</button>']);
  $('content').innerHTML='<div class="panel"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between"><h3>قائمة '+(pending?'Pending — غير مدفوع':'Partial — مدفوع جزئياً')+'</h3><button class="secondary" onclick="render()">رجوع</button></div><p class="muted">المشتركين الفعّالين ضمن أيام التحصيل من '+from+' إلى '+to+' فقط.</p><div class="cards">'+card('عدد المشتركين',rows.length,'red')+card('إجمالي المتبقي',money(rows.reduce((n,x)=>n+x.due,0)))+'</div><div style="margin:12px 0"><button '+(rows.length?'':'disabled')+' onclick="startBulkReminders(\''+type+'\')">ابدأ إرسال رسائل واتساب بالتتابع</button></div>'+table(['المشترك','الهاتف','يوم التحصيل','حالة التذكير','المبلغ المستحق',''],tableRows)+'</div>';
 };
