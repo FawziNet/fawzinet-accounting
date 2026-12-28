@@ -57,3 +57,16 @@ References:
 ## Branch-only correction after the audit
 
 The feature branch now prioritizes `queued_request_uuid` over `message_id` when storing the provider reference in the existing `meta_message_id` field, because the queue UUID is required by the provider's queued-request status endpoint. It also keeps `sent_at` null while status is `queued`. The existing column name remains legacy/misleading; a future reviewed migration should add a dedicated `provider_queue_uuid` field and separate WhatsApp message ID, then backfill only where provider data permits. No production schema change has been made.
+
+
+## Additional branch UI findings — reminder lifecycle
+
+A follow-up source review found two user-interface behaviors that must be corrected together with the provider status implementation:
+
+- `sendCustomerReminder` removes the customer's reminder row immediately after Hypersender accepts the queue request. The row is not removed because delivery succeeded; it is hidden while the message is still only `queued`.
+- `startBulkReminders` counts provider queue acknowledgements as “accepted” and reports failures separately. It does include a final warning that acceptance is not delivery, but the displayed progress must remain explicitly labelled as queue acceptance, not successful delivery.
+- The `source` argument passed to `sendWhatsAppMessage` (reminder, receipt, etc.) is currently unused and is not persisted in the log. This prevents reliable filtering/auditing of message purpose.
+- Because there is no status webhook or polling yet, simply keeping the reminder row visible would allow a user to resend an unresolved request; simply hiding it makes pending work disappear. The durable fix must add an idempotent per-request status lifecycle and a safe “check existing request before retry” rule. Do not patch this by adding a client-only timeout or blind resend.
+
+**Required UX acceptance:** queued reminders remain visible with a clear “قيد المعالجة — لم يتم تأكيد الوصول” state; retry is unavailable until the server checks the original queue UUID and determines that retry is safe. Bulk progress must say “طلبات قُبلت في قائمة الانتظار” and separately report confirmed sent/delivered/failed counts only when provider evidence exists.
+
