@@ -9,7 +9,7 @@
 - The deployed function uses a fixed Hypersender instance ID and server-side `HYPERSENDER_API_KEY`.
 - The function sends through Hypersender V2 `send-text-safe`.
 - Hypersender V2 immediately acknowledges accepted requests with `queued_request_uuid`; that response is not proof of delivery.
-- The app's current `sendWhatsAppMessage` code writes a log row with status `queued`, stores `data.message_id || data.queued_request_uuid` in `meta_message_id`, and sets `sent_at` immediately when the request is accepted.
+- The app's current `sendWhatsAppMessage` code writes a log row with status `queued`, stores `data.queued_request_uuid || data.message_id` in the legacy `meta_message_id` field (prioritizing the queue reference needed for status lookup), and leaves `sent_at` null while the request is queued.
 - Current `whatsapp_broadcast_logs` contains 156 rows: 151 `queued`, 5 `sent`, and 0 `failed`. These values do not establish how many customers actually received messages.
 - Recent Supabase Edge gateway logs show successful HTTP POST responses from the Edge Function, but the gateway log does not expose the provider's final queue result or delivery receipt.
 - The branch and deployed function still use a single fixed FawziNet instance. This must not be reused for other ISP companies.
@@ -52,3 +52,8 @@ References:
 - Verify office collection remains print-first with WhatsApp as a separate optional action; Wish Money and payment confirmation flows continue to use the company-configured sender.
 
 **No live configuration change is authorized by this audit.**
+
+
+## Branch-only correction after the audit
+
+The feature branch now prioritizes `queued_request_uuid` over `message_id` when storing the provider reference in the existing `meta_message_id` field, because the queue UUID is required by the provider's queued-request status endpoint. It also keeps `sent_at` null while status is `queued`. The existing column name remains legacy/misleading; a future reviewed migration should add a dedicated `provider_queue_uuid` field and separate WhatsApp message ID, then backfill only where provider data permits. No production schema change has been made.
