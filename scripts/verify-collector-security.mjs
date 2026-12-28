@@ -50,7 +50,7 @@ assert.doesNotMatch(app, /from\('collectors'\)\.update\(\{permissions\}\)/,
   "Browser must not write collector permissions directly");
 assert.doesNotMatch(app, /from\('collectors'\)\.delete\(/,
   "Collector accounts must be deactivated, never hard-deleted from the browser");
-assert.match(app, /role:'collector_supervisor'/,
+assert.match(app, /value:'collector_supervisor'/,
   "Collector Supervisor must be an optional company-scoped role");
 
 assert.match(app, /db\.functions\.invoke\('create-collector'/,
@@ -80,7 +80,7 @@ assert.match(tenancyCutover, /create or replace function public\.create_company_
   "The tenant cutover must provide a server-side collector provisioning RPC");
 assert.match(tenancyCutover, /m.user_id=p_actor_user_id and m.is_active and m.role='company_admin'/,
   "Only the authenticated company admin identity may provision collectors through the server boundary");
-assert.match(tenancyCutover, /p_role not in \\('collector','collector_supervisor'\\)/,
+assert.match(tenancyCutover, /p_role not in \('collector','collector_supervisor'\)/,
   "Collector provisioning may create only Collector or company-scoped Collector Supervisor roles");
 assert.match(tenancyCutover, /Exactly the seven approved boolean switches|Collector permissions must contain exactly the seven approved boolean switches/,
   "Collector provisioning must validate the seven independent boolean switches");
