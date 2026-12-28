@@ -86,7 +86,7 @@ input,select,textarea{background:#0b1525;border-color:#30425c;border-radius:9px}
 <div id="modal" class="modal hidden"><div class="modalbox"><h3 id="modalTitle"></h3><div id="modalBody"></div><div class="modalfoot"><button id="modalSave">حفظ</button><button class="secondary" id="modalClose">إلغاء</button></div></div></div>
 <script>
 const SUPABASE_URL='https://rkwkbxkqxmzycqprunqd.supabase.co';
-let db=null,user=null,page='dashboard',activeCustomerId=null,customerSearch='',range={from:'',to:''},companySettings=null,platformCompanies=[],cache={customers:[],customer_services:[],services:[],collectors:[],invoices:[],payments:[],expenses:[],whatsapp_broadcast_logs:[]},saveHandler=null;
+let db=null,user=null,page='dashboard',activeCustomerId=null,customerSearch='',range={from:'',to:''},companySettings=null,companyAdminSettingsAccess=false,platformCompanies=[],cache={customers:[],customer_services:[],services:[],collectors:[],invoices:[],payments:[],expenses:[],whatsapp_broadcast_logs:[]},saveHandler=null;
 const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' $', dateNow=()=>new Date().toISOString().slice(0,10);
 function initClient(key){if(!window.supabase||typeof window.supabase.createClient!=='function')throw new Error('تعذّر تحميل مكتبة الاتصال. حدّث الصفحة أو جرّب بعد قليل.');db=window.supabase.createClient(SUPABASE_URL,key);}
 function showLogin(config=false){$('app').classList.add('hidden');$('login').classList.remove('hidden');$('keyArea').classList.toggle('hidden',!config);$('configNote').classList.toggle('hidden',!config);$('authArea').classList.toggle('hidden',config);}
@@ -100,8 +100,13 @@ async function enterApp(){
  $('login').classList.add('hidden');$('app').classList.remove('hidden');
  await loadAll();
  const settingsResult=await db.rpc('get_my_company_settings');
- companySettings=!settingsResult.error&&settingsResult.data?.length?settingsResult.data[0]:null;
- $('companySettingsNav').classList.toggle('hidden',!companySettings);
+ companyAdminSettingsAccess=!settingsResult.error&&!!settingsResult.data?.length;
+ if(companyAdminSettingsAccess)companySettings=settingsResult.data[0];
+ else{
+  const profileResult=await db.rpc('get_my_company_messaging_profile');
+  companySettings=!profileResult.error&&profileResult.data?.length?profileResult.data[0]:null;
+ }
+ $('companySettingsNav').classList.toggle('hidden',!companyAdminSettingsAccess);
  const companiesResult=await db.rpc('platform_list_companies');
  platformCompanies=!companiesResult.error?(companiesResult.data||[]):[];
  $('platformCompaniesNav').classList.toggle('hidden',!!companiesResult.error);
@@ -142,6 +147,7 @@ window.openCompanyCreateForm=()=>{
 };
 async function renderCompanySettings(container){
  title('إعدادات الشركة');
+ if(!companyAdminSettingsAccess){container.innerHTML='<div class="panel">إعدادات الشركة متاحة لمدير الشركة فقط.</div>';return;}
  const {data,error}=await db.rpc('get_my_company_settings');
  if(error||!data?.length){container.innerHTML='<div class="panel">إعدادات الشركة متاحة لمدير الشركة فقط.</div>';return;}
  companySettings=data[0];
