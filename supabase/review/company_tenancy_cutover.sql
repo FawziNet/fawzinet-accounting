@@ -6,6 +6,14 @@
 
 begin;
 
+-- Fail closed unless an isolated disposable test session explicitly opts in.
+do $disposable_only$
+begin
+  if current_setting('app.allow_disposable_tenant_cutover', true) is distinct from 'true' then
+    raise exception 'Refusing tenant schema/cutover outside an explicitly authorized disposable test session';
+  end if;
+end $disposable_only$;
+
 -- Bootstrap the existing FawziNet owner as platform owner + FawziNet company admin.
 -- Identity is copied from the currently deployed is_fawzinet_admin() predicate.
 insert into private.companies(name,slug,status)
