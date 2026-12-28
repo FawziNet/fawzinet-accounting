@@ -9,7 +9,7 @@
 - 11 public base tables were found: `collector_wallet_transactions`, `collectors`, `customer_services`, `customers`, `expenses`, `invoice_items`, `invoices`, `payments`, `receipts`, `services`, and `whatsapp_broadcast_logs`.
 - RLS is enabled on all 11 tables.
 - `FORCE ROW LEVEL SECURITY` is disabled on all 11 tables.
-- 18 public RLS policies were found. They are currently single-tenant FawziNet policies; they do not implement company membership or company_id isolation.
+- 17 public RLS policies were confirmed in the latest catalog re-check (the earlier count of 18 in this document was stale). They are currently single-tenant FawziNet policies; they do not implement company membership or company_id isolation.
 - No Storage buckets were returned by the live bucket inventory.
 - No Auth hook relation was found in the Auth schema; auth trigger metadata still needs to be checked independently.
 - Supabase reports one migration: `20261228130123_restrict_fawzinet_admin_to_owner_and_lock_definer_functions`.
@@ -132,3 +132,20 @@ A review-only SQL proposal was updated at `supabase/security_hardening_billing_g
 ### Current change boundary
 
 The new privilege proposal and this evidence are committed only to `feature/collector-management-permissions`. No SQL was executed against the live project, no grants were changed, and no production data or deployments were modified. Keep PR #7 Draft until the privilege proposal is reviewed, its impact is confirmed, and all required tests are run.
+
+
+## 10. Final catalog reconciliation — 2026-12-28 (latest read-only pass)
+
+The live public catalog was re-queried after the earlier inventory text was written. The current exact counts are:
+
+- 11 public business tables; RLS enabled on all 11; FORCE RLS disabled on all 11.
+- **17 public RLS policies** (correcting the earlier stale count of 18 above).
+- 14 foreign-key constraints and 25 indexes across the 11 public tables.
+- 6 public triggers: one linked-collector delete guard, two updated-at triggers, and three payment recalculation trigger events (INSERT/UPDATE/DELETE).
+- 9 public routines: 6 SECURITY DEFINER and 3 SECURITY INVOKER.
+- The six SECURITY DEFINER routines are `admin_settle_collector`, `collector_can_view_customer`, `collector_record_payment`, `collector_wallet_balance`, `current_fawzinet_collector_id`, and `is_fawzinet_admin`.
+- `prevent_delete_linked_collector()` remains SECURITY INVOKER with no pinned search_path; the other two trigger routines have an empty search_path.
+- API roles still hold TRUNCATE and TRIGGER privileges on these 9 public tables: `collector_wallet_transactions`, `collectors`, `customer_services`, `customers`, `expenses`, `invoice_items`, `receipts`, `services`, and `whatsapp_broadcast_logs`. This remains a review finding only; no grant was changed.
+- The payment RPC remains callable by `authenticated` and does not enforce `allow_partial_collect`; tenant membership is still absent from its authorization path.
+
+This reconciliation is metadata/catalog evidence only. No SQL writes, migration execution, Auth changes, Edge Function deployments, or production releases were performed. The proposed grant hardening remains unexecuted and must be tested in a separate development database before any production decision.
