@@ -89,11 +89,7 @@ begin
 end $role_escalation_test$;
 
 -- Collector accounts are created through the same company-admin-only RPC used by the Edge Function.
-reset role;
-insert into auth.users(id,email,email_confirmed_at)
-values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','second-collector@example.test',now());
-set role authenticated;
-select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+-- The confirmed Auth identity is pre-seeded in the disposable fixture.
 select public.create_company_collector(
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   'Second ISP Collector','+96170123456','second-collector@example.test','collector',null
