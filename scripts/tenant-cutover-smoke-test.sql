@@ -21,7 +21,7 @@ begin
 end $$;
 
 -- Only the platform owner can create another ISP and appoint its first admin.
-select private.platform_create_company('Second ISP','second-isp','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') as second_company_id \gset
+select public.platform_create_company('Second ISP','second-isp','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','78999999') as second_company_id \gset
 select set_config('test.second_company_id', :'second_company_id', false);
 
 -- Second company admin sees only its own company, and inserts inherit its tenant.
@@ -36,6 +36,21 @@ begin
   end if;
 end $$;
 insert into public.customers(name) values ('Second ISP Customer');
+-- Company Admin may update only the settings for the company derived from their login.
+select public.update_my_company_settings(
+  '78999999','96170123456','second-isp-instance',
+  '{"outage":"Network outage notice","resolved":"Service restored"}'::jsonb
+);
+do $company_settings_test$
+begin
+  if not exists(
+    select 1 from public.get_my_company_settings()
+    where wish_money_phone='78999999'
+      and whatsapp_sender_phone='96170123456'
+      and whatsapp_provider_instance='second-isp-instance'
+  ) then raise exception 'Company-specific settings were not saved correctly'; end if;
+end $company_settings_test$;
+
 
 do $$
 begin
