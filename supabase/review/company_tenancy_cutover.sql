@@ -1,0 +1,337 @@
+-- REVIEW-ONLY CUTOVER DRAFT — DO NOT APPLY TO PRODUCTION.
+-- Requires company_tenancy_phase1.sql first, then disposable-database validation.
+-- This file intentionally remains outside supabase/migrations.
+-- It backfills the current FawziNet dataset into one tenant, installs tenant RLS,
+-- and adds composite tenant foreign keys. No second ISP is provisioned by this file.
+
+begin;
+
+-- Bootstrap the existing FawziNet owner as platform owner + FawziNet company admin.
+-- Identity is copied from the currently deployed is_fawzinet_admin() predicate.
+insert into private.companies(name,slug,status)
+values ('FawziNet','fawzinet','active')
+on conflict (slug) do update set name=excluded.name
+returning id;
+
+-- Resolve company deterministically for this transaction.
+create temporary table _fawzinet_tenant_bootstrap on commit drop as
+select id as company_id from private.companies where slug='fawzinet';
+
+do $$
+declare v_company uuid;
+begin
+  select company_id into strict v_company from _fawzinet_tenant_bootstrap;
+  if not exists (
+    select 1 from auth.users
+    where id='f4de7792-3589-4882-a033-3791fd4d7a9d'::uuid
+      and lower(email)='fkawekji@gmail.com' and email_confirmed_at is not null
+  ) then
+    raise exception 'Verified existing FawziNet owner identity was not found; aborting tenant bootstrap';
+  end if;
+
+  insert into private.platform_roles(user_id,role,is_active)
+  values ('f4de7792-3589-4882-a033-3791fd4d7a9d'::uuid,'platform_super_admin',true)
+  on conflict (user_id) do update set role=excluded.role,is_active=true;
+
+  insert into private.company_memberships(company_id,user_id,role,is_active)
+  values (v_company,'f4de7792-3589-4882-a033-3791fd4d7a9d'::uuid,'company_admin',true)
+  on conflict (company_id,user_id) do update set role='company_admin',is_active=true;
+end $$;
+
+-- Backfill the existing single-tenant records without changing their business data.
+do $$
+declare t text; v_company uuid;
+begin
+  select company_id into strict v_company from _fawzinet_tenant_bootstrap;
+  foreach t in array array[
+    'services','collectors','customers','customer_services','invoices',
+    'invoice_items','payments','receipts','expenses',
+    'collector_wallet_transactions','whatsapp_broadcast_logs'
+  ] loop
+    execute format('update public.%I set company_id=$1 where company_id is null',t)
+      using v_company;
+    execute format('select count(*) from public.%I where company_id is distinct from $1',t)
+      into strict t using v_company;
+    if t::bigint <> 0 then
+      raise exception 'Tenant backfill mismatch detected; rolling back';
+    end if;
+  end loop;
+end $$;
+
+-- Tenant-scoped uniqueness replaces global uniqueness that would otherwise
+-- prevent separate ISPs from using the same service/invoice/receipt labels.
+alter table public.services drop constraint if exists services_name_key;
+create unique index if not exists services_company_name_key on public.services(company_id,name);
+alter table public.invoices drop constraint if exists invoices_invoice_number_key;
+create unique index if not exists invoices_company_invoice_number_key on public.invoices(company_id,invoice_number);
+alter table public.payments drop constraint if exists payments_receipt_number_key;
+create unique index if not exists payments_company_receipt_number_key on public.payments(company_id,receipt_number);
+
+-- Composite unique keys are the targets for tenant-safe relationships.
+create unique index if not exists customers_company_id_id_key on public.customers(company_id,id);
+create unique index if not exists services_company_id_id_key on public.services(company_id,id);
+create unique index if not exists collectors_company_id_id_key on public.collectors(company_id,id);
+create unique index if not exists invoices_company_id_id_key on public.invoices(company_id,id);
+create unique index if not exists payments_company_id_id_key on public.payments(company_id,id);
+
+-- Reject cross-company references even if both UUIDs exist.
+alter table public.customers add constraint customers_company_collector_fk
+  foreign key(company_id,collector_id) references public.collectors(company_id,id) on delete restrict not valid;
+alter table public.customer_services add constraint customer_services_company_customer_fk
+  foreign key(company_id,customer_id) references public.customers(company_id,id) on delete cascade not valid;
+alter table public.customer_services add constraint customer_services_company_service_fk
+  foreign key(company_id,service_id) references public.services(company_id,id) on delete restrict not valid;
+alter table public.invoices add constraint invoices_company_customer_fk
+  foreign key(company_id,customer_id) references public.customers(company_id,id) on delete restrict not valid;
+alter table public.invoice_items add constraint invoice_items_company_invoice_fk
+  foreign key(company_id,invoice_id) references public.invoices(company_id,id) on delete cascade not valid;
+alter table public.payments add constraint payments_company_invoice_fk
+  foreign key(company_id,invoice_id) references public.invoices(company_id,id) on delete restrict not valid;
+alter table public.payments add constraint payments_company_collector_fk
+  foreign key(company_id,collector_id) references public.collectors(company_id,id) on delete restrict not valid;
+alter table public.receipts add constraint receipts_company_customer_fk
+  foreign key(company_id,customer_id) references public.customers(company_id,id) on delete restrict not valid;
+alter table public.receipts add constraint receipts_company_invoice_fk
+  foreign key(company_id,invoice_id) references public.invoices(company_id,id) on delete restrict not valid;
+alter table public.collector_wallet_transactions add constraint wallet_company_collector_fk
+  foreign key(company_id,collector_id) references public.collectors(company_id,id) on delete restrict not valid;
+alter table public.collector_wallet_transactions add constraint wallet_company_payment_fk
+  foreign key(company_id,payment_id) references public.payments(company_id,id) on delete restrict not valid;
+alter table public.whatsapp_broadcast_logs add constraint whatsapp_logs_company_customer_fk
+  foreign key(company_id,customer_id) references public.customers(company_id,id) on delete restrict not valid;
+
+alter table public.customers validate constraint customers_company_collector_fk;
+alter table public.customer_services validate constraint customer_services_company_customer_fk;
+alter table public.customer_services validate constraint customer_services_company_service_fk;
+alter table public.invoices validate constraint invoices_company_customer_fk;
+alter table public.invoice_items validate constraint invoice_items_company_invoice_fk;
+alter table public.payments validate constraint payments_company_invoice_fk;
+alter table public.payments validate constraint payments_company_collector_fk;
+alter table public.receipts validate constraint receipts_company_customer_fk;
+alter table public.receipts validate constraint receipts_company_invoice_fk;
+alter table public.collector_wallet_transactions validate constraint wallet_company_collector_fk;
+alter table public.collector_wallet_transactions validate constraint wallet_company_payment_fk;
+alter table public.whatsapp_broadcast_logs validate constraint whatsapp_logs_company_customer_fk;
+
+-- Every browser insert inherits the caller's active company. A browser-supplied
+-- foreign company_id is rejected. Service-role writes must provide company_id.
+create or replace function private.enforce_row_company()
+returns trigger language plpgsql set search_path=''
+as $$
+declare v_company uuid;
+begin
+  if current_user='service_role' then
+    if new.company_id is null then raise exception 'service-role writes must specify company_id'; end if;
+    return new;
+  end if;
+  v_company := private.current_company_id();
+  if v_company is null then
+    raise exception 'No active ISP company membership';
+  end if;
+  if tg_op='INSERT' then
+    if new.company_id is not null and new.company_id <> v_company
+       and not private.has_active_support_session(new.company_id) then
+      raise exception 'Cross-company insert denied';
+    end if;
+    if new.company_id is null then new.company_id := v_company; end if;
+  else
+    if old.company_id is distinct from new.company_id then
+      raise exception 'Company ownership cannot be changed';
+    end if;
+    if not private.can_access_company(old.company_id) then
+      raise exception 'Cross-company update denied';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function private.enforce_row_company() from public,anon,authenticated;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'services','collectors','customers','customer_services','invoices',
+    'invoice_items','payments','receipts','expenses',
+    'collector_wallet_transactions','whatsapp_broadcast_logs'
+  ] loop
+    execute format('drop trigger if exists enforce_company_scope on public.%I',t);
+    execute format('create trigger enforce_company_scope before insert or update on public.%I for each row execute function private.enforce_row_company()',t);
+    execute format('alter table public.%I alter column company_id set not null',t);
+    execute format('alter table public.%I enable row level security',t);
+    execute format('alter table public.%I force row level security',t);
+  end loop;
+end $$;
+
+-- Remove the former FawziNet-wide and collector policies before enabling
+-- tenant-only policies. The change is atomic because this script is one transaction.
+do $$
+declare p record;
+begin
+  for p in select schemaname,tablename,policyname from pg_policies where schemaname='public'
+  loop
+    execute format('drop policy %I on %I.%I',p.policyname,p.schemaname,p.tablename);
+  end loop;
+end $$;
+
+-- Company admins and explicit, time-limited platform support sessions may manage
+-- all records in exactly one company. Collectors receive narrowly scoped reads.
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'services','collectors','customers','customer_services','invoices',
+    'invoice_items','payments','receipts','expenses',
+    'collector_wallet_transactions','whatsapp_broadcast_logs'
+  ] loop
+    execute format(
+      'create policy company_admin_manage on public.%I for all to authenticated using (private.has_company_role(company_id,array[''company_admin'']) or private.has_active_support_session(company_id)) with check (private.has_company_role(company_id,array[''company_admin'']) or private.has_active_support_session(company_id))',
+      t
+    );
+  end loop;
+end $$;
+
+create policy collector_read_self on public.collectors for select to authenticated
+using (company_id=private.current_company_id() and auth_user_id=(select auth.uid()) and is_active);
+
+create policy collector_read_assigned_customers on public.customers for select to authenticated
+using (company_id=private.current_company_id() and exists (
+  select 1 from public.collectors c where c.id=customers.collector_id
+    and c.company_id=customers.company_id and c.auth_user_id=(select auth.uid()) and c.is_active
+) and exists (
+  select 1 from public.invoices i where i.customer_id=customers.id
+    and i.company_id=customers.company_id and coalesce(i.amount_paid,0)<coalesce(i.total,0)
+));
+
+create policy collector_read_assigned_services on public.customer_services for select to authenticated
+using (company_id=private.current_company_id() and exists (
+  select 1 from public.customers c join public.collectors col
+    on col.id=c.collector_id and col.company_id=c.company_id
+  where c.id=customer_services.customer_id and c.company_id=customer_services.company_id
+    and col.auth_user_id=(select auth.uid()) and col.is_active
+));
+
+create policy collector_read_company_services on public.services for select to authenticated
+using (company_id=private.current_company_id() and exists (
+  select 1 from public.collectors c where c.auth_user_id=(select auth.uid())
+    and c.company_id=services.company_id and c.is_active
+));
+
+create policy collector_read_assigned_due_invoices on public.invoices for select to authenticated
+using (company_id=private.current_company_id() and coalesce(amount_paid,0)<coalesce(total,0)
+  and exists (select 1 from public.customers c join public.collectors col
+    on col.id=c.collector_id and col.company_id=c.company_id
+    where c.id=invoices.customer_id and c.company_id=invoices.company_id
+      and col.auth_user_id=(select auth.uid()) and col.is_active));
+
+create policy collector_read_assigned_invoice_items on public.invoice_items for select to authenticated
+using (company_id=private.current_company_id() and exists (
+  select 1 from public.invoices i join public.customers c on c.id=i.customer_id and c.company_id=i.company_id
+  join public.collectors col on col.id=c.collector_id and col.company_id=c.company_id
+  where i.id=invoice_items.invoice_id and i.company_id=invoice_items.company_id
+    and col.auth_user_id=(select auth.uid()) and col.is_active
+    and coalesce(i.amount_paid,0)<coalesce(i.total,0)
+));
+
+create policy collector_read_own_payments on public.payments for select to authenticated
+using (company_id=private.current_company_id() and collector_id in (
+  select c.id from public.collectors c where c.auth_user_id=(select auth.uid())
+    and c.company_id=payments.company_id and c.is_active
+));
+
+create policy collector_read_own_wallet on public.collector_wallet_transactions for select to authenticated
+using (company_id=private.current_company_id() and collector_id in (
+  select c.id from public.collectors c where c.auth_user_id=(select auth.uid())
+    and c.company_id=collector_wallet_transactions.company_id and c.is_active
+));
+
+create policy collector_read_own_receipts on public.receipts for select to authenticated
+using (company_id=private.current_company_id() and exists (
+  select 1 from public.customers c join public.collectors col
+    on col.id=c.collector_id and col.company_id=c.company_id
+  where c.id=receipts.customer_id and c.company_id=receipts.company_id
+    and col.auth_user_id=(select auth.uid()) and col.is_active
+));
+
+-- Update legacy collector helpers so SECURITY DEFINER routines cannot escape tenant scope.
+create or replace function public.current_fawzinet_collector_id()
+returns uuid language sql stable security definer set search_path=''
+as $$
+  select c.id from public.collectors c
+  join private.company_memberships m on m.user_id=c.auth_user_id
+    and m.company_id=c.company_id and m.is_active
+  where c.auth_user_id=(select auth.uid()) and c.is_active
+    and m.role in ('collector','collector_supervisor')
+    and c.company_id=private.current_company_id()
+  limit 1;
+$$;
+
+create or replace function public.collector_can_view_customer(p_customer_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $$
+  select exists (
+    select 1 from public.customers c
+    where c.id=p_customer_id and c.company_id=private.current_company_id()
+      and c.collector_id=public.current_fawzinet_collector_id()
+      and exists (select 1 from public.invoices i where i.customer_id=c.id
+        and i.company_id=c.company_id and coalesce(i.amount_paid,0)<coalesce(i.total,0))
+  );
+$$;
+
+create or replace function public.collector_wallet_balance(p_collector_id uuid)
+returns numeric language sql stable security definer set search_path=''
+as $$
+  select coalesce(sum(w.amount),0)
+  from public.collector_wallet_transactions w
+  where w.collector_id=p_collector_id
+    and w.company_id=private.current_company_id()
+    and (private.has_company_role(w.company_id,array['company_admin'])
+      or p_collector_id=public.current_fawzinet_collector_id()
+      or private.has_active_support_session(w.company_id));
+$$;
+
+create or replace function public.admin_settle_collector(p_collector_id uuid,p_amount numeric,p_notes text default null)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare v_company uuid; v_balance numeric(12,2);
+begin
+  select c.company_id into v_company from public.collectors c where c.id=p_collector_id for update;
+  if v_company is null or not (
+    private.has_company_role(v_company,array['company_admin'])
+    or private.has_active_support_session(v_company)
+  ) then raise exception 'Not authorized for this ISP company'; end if;
+  if p_amount is null or p_amount<=0 then raise exception 'Invalid settlement amount'; end if;
+  select coalesce(sum(w.amount),0) into v_balance
+    from public.collector_wallet_transactions w
+    where w.collector_id=p_collector_id and w.company_id=v_company;
+  if p_amount>v_balance then raise exception 'Settlement exceeds collector balance'; end if;
+  insert into public.collector_wallet_transactions(company_id,collector_id,transaction_type,amount,notes)
+  values(v_company,p_collector_id,'settlement',-p_amount,coalesce(p_notes,'Settlement'));
+  return jsonb_build_object('collector_id',p_collector_id,'settled',p_amount,'balance',v_balance-p_amount);
+end $$;
+
+-- Platform-only company provisioning. Company admins cannot create companies or admins.
+create or replace function private.platform_create_company(p_name text,p_slug text,p_initial_admin uuid)
+returns uuid language plpgsql security definer set search_path=''
+as $$
+declare v_company uuid;
+begin
+  if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
+  if p_initial_admin is null or not exists(select 1 from auth.users u where u.id=p_initial_admin and u.email_confirmed_at is not null) then
+    raise exception 'A confirmed initial admin account is required';
+  end if;
+  insert into private.companies(name,slug) values (p_name,lower(p_slug)) returning id into v_company;
+  insert into private.company_memberships(company_id,user_id,role,is_active)
+    values(v_company,p_initial_admin,'company_admin',true);
+  insert into private.company_settings(company_id) values(v_company);
+  insert into private.tenant_audit_events(company_id,actor_user_id,action,target_table,target_id,outcome)
+    values(v_company,(select auth.uid()),'company.created','private.companies',v_company::text,'success');
+  return v_company;
+end $$;
+revoke all on function private.platform_create_company(text,text,uuid) from public,anon;
+grant execute on function private.platform_create_company(text,text,uuid) to authenticated;
+
+-- Do not allow the legacy FawziNet collector provisioning Edge Function or UI
+-- to be mistaken for tenant-safe provisioning. The branch version stays fail-closed.
+-- New collector identities must be created by a later company-scoped Edge Function.
+
+commit;
