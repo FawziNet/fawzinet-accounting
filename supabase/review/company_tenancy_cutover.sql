@@ -440,6 +440,7 @@ grant execute on function public.update_my_company_settings(text,text,text,text,
 -- Secure collector provisioning. Auth user creation is performed by the Edge Function;
 -- this RPC binds that identity to the caller's server-derived company.
 create or replace function public.create_company_collector(
+  p_actor_user_id uuid,
   p_new_user_id uuid,
   p_name text,
   p_phone text,
@@ -455,9 +456,14 @@ declare
   v_permissions jsonb;
   v_auth_email text;
 begin
-  v_company := private.current_company_id();
-  if v_company is null or not private.has_company_role(v_company,array['company_admin']) then
+  select m.company_id into v_company
+  from private.company_memberships m
+  where m.user_id=p_actor_user_id and m.is_active and m.role='company_admin';
+  if v_company is null then
     raise exception 'Company Admin permission required to create collectors';
+  end if;
+  if p_permissions is not null then
+    raise exception 'Collector permissions must be assigned only through the reviewed permission workflow';
   end if;
   if p_new_user_id is null then raise exception 'New Auth user ID is required'; end if;
   if p_role is null or p_role <> 'collector' then
@@ -486,8 +492,8 @@ begin
     values(v_company,(select auth.uid()),'collector.created','public.collectors',v_collector_id::text,'success');
   return v_collector_id;
 end $create_company_collector$;
-revoke all on function public.create_company_collector(uuid,text,text,text,text,jsonb) from public,anon;
-grant execute on function public.create_company_collector(uuid,text,text,text,text,jsonb) to authenticated;
+revoke all on function public.create_company_collector(uuid,uuid,text,text,text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.create_company_collector(uuid,uuid,text,text,text,text,jsonb) to service_role;
 
 -- Platform support is explicit, scoped to one company, reason-recorded and time-limited.
 create or replace function private.platform_start_support_session(p_company_id uuid,p_reason text)
