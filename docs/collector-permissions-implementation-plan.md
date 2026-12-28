@@ -130,3 +130,25 @@ Run in a disposable development Supabase project with at least two companies, tw
 8. Prepare a separate production rollout plan with backup, rollback, monitoring, and explicit owner approval.
 
 **No production migration, function deployment, Auth setting change, merge, or production deployment is authorized by this plan.**
+
+
+## 8. Additional live function/grant review (read-only, 2026-12-28)
+
+The current live definitions and effective EXECUTE role inventory were re-read after this plan was drafted:
+
+| Function | Live behavior / concern |
+|---|---|
+| `collector_record_payment(uuid,numeric,text,text)` | SECURITY DEFINER, `search_path=public`, EXECUTE granted to `authenticated`. Validates active collector lookup, assigned customer, positive amount, and no overpayment; locks the invoice row; inserts payment and wallet transaction. It does not check partial-payment permission or an explicit company membership. |
+| `collector_can_view_customer(uuid)` | SECURITY DEFINER, `search_path=public`, EXECUTE granted to `authenticated`. Returns true for an assigned customer with any outstanding invoice; fixed behavior, no configurable permission lookup. |
+| `current_fawzinet_collector_id()` | SECURITY DEFINER, `search_path=public`, EXECUTE granted to `authenticated`. Resolves an active collector by `auth.uid()`; no company membership is involved. |
+| `collector_wallet_balance(uuid)` | SECURITY DEFINER, `search_path=public`, EXECUTE granted to `authenticated`. Returns a balance only when caller is the hard-coded FawziNet admin or the requested collector is the caller's own active collector. Preserve this boundary in the tenant refactor. |
+| `admin_settle_collector(uuid,numeric,text)` | SECURITY DEFINER, `search_path=public`, EXECUTE granted to `authenticated`. Calls the hard-coded FawziNet admin predicate, locks the collector row, checks wallet balance, and inserts a settlement. Must become company-admin scoped and audited under the tenant model. |
+| `is_fawzinet_admin()` | SECURITY DEFINER, empty search path, EXECUTE granted to `authenticated`. Uses a fixed owner UUID/email and excludes users present in collectors. This is a single-owner FawziNet predicate, not a tenant-admin or platform-role system. |
+| `update_invoice_payment()` | Trigger function, not executable by API roles in the inspected ACL. Uses an empty search path and recalculates invoice paid amount/status from payments. Preserve it as the sole total writer; test payment insert, update, reassignment, and delete. |
+| `prevent_delete_linked_collector()` | Trigger function; no SECURITY DEFINER. Its live definition has no pinned search_path, matching the Security Advisor finding. Pin a safe search_path during a reviewed hardening migration; do not alter trigger behavior. |
+
+The payment RPC's row lock serializes collections against the same invoice, but the new partial-permission check must happen after lock acquisition and against the current remaining amount. Verify lock ordering and trigger behavior under concurrent attempts. The RPC's current explicit search_path is `public`; before retaining SECURITY DEFINER, qualify all sensitive objects and use a hardened fixed search_path appropriate to the final function body.
+
+The grant inventory does **not** justify revoking EXECUTE from every authenticated caller indiscriminately: the collector mobile workflow may depend on the payment and balance functions. Keep required RPC access narrowly granted and make the function itself enforce identity, tenant, role, and capability checks. Test direct RPC access as admin, assigned collector, unassigned collector, inactive collector, and ordinary authenticated user.
+
+No function or grant was changed as part of this review.
