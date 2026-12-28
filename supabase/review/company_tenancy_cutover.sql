@@ -36,7 +36,11 @@ begin
   insert into private.company_memberships(company_id,user_id,role,is_active)
   values (v_company,'f4de7792-3589-4882-a033-3791fd4d7a9d'::uuid,'company_admin',true)
   on conflict (company_id,user_id) do update set role='company_admin',is_active=true;
-end $$;
+end $;
+
+insert into private.company_settings(company_id)
+select company_id from _fawzinet_tenant_bootstrap
+on conflict (company_id) do nothing;
 
 -- Backfill the existing single-tenant records without changing their business data.
 do $$
