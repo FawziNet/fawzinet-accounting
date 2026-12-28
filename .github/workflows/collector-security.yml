@@ -1,5 +1,5 @@
 name: Collector security guard
-# Includes static review checks and disposable PostgreSQL tenant-isolation smoke tests.
+# Static guards plus tenant-isolation integration tests on disposable PostgreSQL.
 on:
   push:
     branches: [main, feature/collector-management-permissions]
@@ -11,26 +11,19 @@ on:
       - "scripts/verify-company-tenancy-cutover.mjs"
       - "scripts/tenant-cutover-fixture.sql"
       - "scripts/tenant-cutover-smoke-test.sql"
-      - "scripts/verify-company-tenancy-cutover.mjs"
-      - "scripts/tenant-cutover-fixture.sql"
-      - "scripts/tenant-cutover-smoke-test.sql"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
+      - "supabase/functions/send-whatsapp/**"
       - "supabase/review/company_tenancy_phase1.sql"
       - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
       - "supabase/review/company_tenancy_cutover.sql"
-      - "supabase/review/company_tenancy_cutover.sql"
+      - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - "docs/company-tenancy-phase1.md"
       - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
       - "docs/company-tenancy-cutover-2026-12-28.md"
-      - "docs/company-tenancy-cutover-2026-12-28.md"
       - "docs/company-admin-creation-boundary.md"
-      - "supabase/review/company_tenancy_cutover.sql"
-      - "scripts/tenant-cutover-fixture.sql"
-      - "scripts/tenant-cutover-smoke-test.sql"
-      - "scripts/verify-company-tenancy-cutover.mjs"
-      - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
+      - "docs/whatsapp-delivery-status-audit-2026-12-28.md"
       - ".github/workflows/collector-security.yml"
   pull_request:
     branches: [main]
@@ -39,19 +32,22 @@ on:
       - "scripts/verify-collector-security.mjs"
       - "scripts/verify-company-tenancy-phase1.mjs"
       - "scripts/verify-company-tenancy-phase2-preflight.mjs"
-      - "supabase/review/company_tenancy_phase1.sql"
-      - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
-      - "supabase/review/company_tenancy_cutover.sql"
+      - "scripts/verify-company-tenancy-cutover.mjs"
       - "scripts/tenant-cutover-fixture.sql"
       - "scripts/tenant-cutover-smoke-test.sql"
-      - "scripts/verify-company-tenancy-cutover.mjs"
-      - "docs/company-tenancy-phase1.md"
-      - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
-      - "docs/company-admin-creation-boundary.md"
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
+      - "supabase/functions/send-whatsapp/**"
+      - "supabase/review/company_tenancy_phase1.sql"
+      - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
+      - "supabase/review/company_tenancy_cutover.sql"
       - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
+      - "docs/company-tenancy-phase1.md"
+      - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
+      - "docs/company-tenancy-cutover-2026-12-28.md"
+      - "docs/company-admin-creation-boundary.md"
+      - "docs/whatsapp-delivery-status-audit-2026-12-28.md"
       - ".github/workflows/collector-security.yml"
 jobs:
   guard:
