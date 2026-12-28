@@ -349,6 +349,87 @@ grant execute on function private.platform_create_company(text,text,uuid) to aut
 -- New collector identities must be created by a later company-scoped Edge Function.
 
 
+-- Public RPC boundary for platform company management and per-company settings.
+create or replace function public.platform_create_company(
+  p_name text,p_slug text,p_initial_admin uuid,p_wish_money_phone text default null
+) returns uuid language plpgsql security definer set search_path=''
+as $platform_create_company$
+declare v_company uuid;
+begin
+  if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
+  v_company := private.platform_create_company(p_name,p_slug,p_initial_admin);
+  update private.company_settings
+    set wish_money_phone=nullif(regexp_replace(coalesce(p_wish_money_phone,''),'[^0-9]','','g'),''),
+        updated_by=(select auth.uid()),updated_at=now()
+    where company_id=v_company;
+  return v_company;
+end $platform_create_company$;
+revoke all on function public.platform_create_company(text,text,uuid,text) from public,anon;
+grant execute on function public.platform_create_company(text,text,uuid,text) to authenticated;
+
+create or replace function public.platform_list_companies()
+returns table(company_id uuid,name text,slug text,status text,created_at timestamptz,wish_money_phone text,whatsapp_sender_phone text)
+language plpgsql stable security definer set search_path=''
+as $platform_list_companies$
+begin
+  if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
+  return query
+    select c.id,c.name,c.slug,c.status,c.created_at,s.wish_money_phone,s.whatsapp_sender_phone
+    from private.companies c
+    left join private.company_settings s on s.company_id=c.id
+    order by c.created_at;
+end $platform_list_companies$;
+revoke all on function public.platform_list_companies() from public,anon;
+grant execute on function public.platform_list_companies() to authenticated;
+
+create or replace function public.get_my_company_settings()
+returns table(wish_money_phone text,whatsapp_sender_phone text,whatsapp_provider_instance text,message_templates jsonb)
+language plpgsql stable security definer set search_path=''
+as $get_my_company_settings$
+declare v_company uuid;
+begin
+  v_company:=private.current_company_id();
+  if v_company is null or not private.has_company_role(v_company,array['company_admin']) then
+    raise exception 'Company Admin permission required';
+  end if;
+  return query
+    select s.wish_money_phone,s.whatsapp_sender_phone,s.whatsapp_provider_instance,s.message_templates
+    from private.company_settings s where s.company_id=v_company;
+end $get_my_company_settings$;
+revoke all on function public.get_my_company_settings() from public,anon;
+grant execute on function public.get_my_company_settings() to authenticated;
+
+create or replace function public.update_my_company_settings(
+  p_wish_money_phone text,
+  p_whatsapp_sender_phone text,
+  p_whatsapp_provider_instance text,
+  p_message_templates jsonb
+) returns boolean language plpgsql security definer set search_path=''
+as $update_my_company_settings$
+declare v_company uuid; v_templates jsonb;
+begin
+  v_company:=private.current_company_id();
+  if v_company is null or not private.has_company_role(v_company,array['company_admin']) then
+    raise exception 'Company Admin permission required';
+  end if;
+  v_templates:=coalesce(p_message_templates,'{}'::jsonb);
+  if jsonb_typeof(v_templates)<>'object' then raise exception 'Message templates must be a JSON object'; end if;
+  if exists(select 1 from jsonb_object_keys(v_templates) k
+    where k not in ('reminder_before','reminder_today','reminder_late','payment_confirmation','outage','resolved')) then
+    raise exception 'Unsupported message template key';
+  end if;
+  update private.company_settings
+    set wish_money_phone=nullif(regexp_replace(coalesce(p_wish_money_phone,''),'[^0-9]','','g'),''),
+        whatsapp_sender_phone=nullif(regexp_replace(coalesce(p_whatsapp_sender_phone,''),'[^0-9]','','g'),''),
+        whatsapp_provider_instance=nullif(btrim(p_whatsapp_provider_instance),''),
+        message_templates=v_templates,
+        updated_by=(select auth.uid()),updated_at=now()
+    where company_id=v_company;
+  return found;
+end $update_my_company_settings$;
+revoke all on function public.update_my_company_settings(text,text,text,jsonb) from public,anon;
+grant execute on function public.update_my_company_settings(text,text,text,jsonb) to authenticated;
+
 -- Secure collector provisioning. Auth user creation is performed by the Edge Function;
 -- this RPC binds that identity to the caller's server-derived company.
 create or replace function public.create_company_collector(
