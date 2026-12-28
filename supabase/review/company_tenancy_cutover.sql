@@ -17,7 +17,7 @@ returning id;
 create temporary table _fawzinet_tenant_bootstrap on commit drop as
 select id as company_id from private.companies where slug='fawzinet';
 
-do $$
+do $bootstrap$
 declare v_company uuid;
 begin
   select company_id into strict v_company from _fawzinet_tenant_bootstrap;
@@ -36,7 +36,7 @@ begin
   insert into private.company_memberships(company_id,user_id,role,is_active)
   values (v_company,'f4de7792-3589-4882-a033-3791fd4d7a9d'::uuid,'company_admin',true)
   on conflict (company_id,user_id) do update set role='company_admin',is_active=true;
-end $;
+end $bootstrap$;
 
 insert into private.company_settings(company_id)
 select company_id from _fawzinet_tenant_bootstrap
@@ -349,7 +349,7 @@ grant execute on function private.platform_create_company(text,text,uuid) to aut
 -- Platform support is explicit, scoped to one company, reason-recorded and time-limited.
 create or replace function private.platform_start_support_session(p_company_id uuid,p_reason text)
 returns uuid language plpgsql security definer set search_path=''
-as $
+as $support_start$
 declare v_session uuid;
 begin
   if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
@@ -363,13 +363,13 @@ begin
   insert into private.tenant_audit_events(company_id,actor_user_id,support_session_id,action,target_table,target_id,outcome,reason)
     values(p_company_id,(select auth.uid()),v_session,'support.session_started','private.platform_support_sessions',v_session::text,'success',btrim(p_reason));
   return v_session;
-end $;
+end $support_start$;
 revoke all on function private.platform_start_support_session(uuid,text) from public,anon;
 grant execute on function private.platform_start_support_session(uuid,text) to authenticated;
 
 create or replace function private.platform_end_support_session(p_session_id uuid)
 returns boolean language plpgsql security definer set search_path=''
-as $
+as $support_end$
 declare v_company uuid;
 begin
   if not private.is_platform_super_admin() then raise exception 'Platform Super Admin only'; end if;
@@ -381,7 +381,7 @@ begin
   insert into private.tenant_audit_events(company_id,actor_user_id,support_session_id,action,target_table,target_id,outcome)
     values(v_company,(select auth.uid()),p_session_id,'support.session_ended','private.platform_support_sessions',p_session_id::text,'success');
   return true;
-end $;
+end $support_end$;
 revoke all on function private.platform_end_support_session(uuid) from public,anon;
 grant execute on function private.platform_end_support_session(uuid) to authenticated;
 
@@ -390,7 +390,7 @@ grant execute on function private.platform_end_support_session(uuid) to authenti
 create or replace function public.collector_record_payment(
   p_invoice_id uuid,p_amount numeric,p_method text default 'قبض بالمكتب',p_notes text default null
 ) returns jsonb language plpgsql security definer set search_path=''
-as $
+as $collector_payment$
 declare
   v_company uuid;
   v_collector uuid;
@@ -427,7 +427,7 @@ begin
 
   return jsonb_build_object('payment_id',v_payment.id,'receipt_number',v_payment.receipt_number,
     'amount',p_amount,'remaining',greatest(0,v_remaining-p_amount));
-end $;
+end $collector_payment$;
 
 
 commit;
