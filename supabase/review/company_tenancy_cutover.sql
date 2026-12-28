@@ -600,8 +600,7 @@ begin
   select m.company_id,m.user_id into v_company,v_user
   from private.company_memberships m
   join public.collectors c on c.auth_user_id=m.user_id and c.company_id=m.company_id
-  where c.id=p_collector_id and m.is_active in (true,false)
-    and m.role in ('collector','collector_supervisor')
+  where c.id=p_collector_id and m.role in ('collector','collector_supervisor')
   limit 1;
   if v_company is null or not private.has_company_role(v_company,array['company_admin'])
      or v_company<>private.current_company_id() then
