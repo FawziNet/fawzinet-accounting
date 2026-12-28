@@ -2,7 +2,7 @@ name: Collector security guard
 # Includes static review checks and disposable PostgreSQL tenant-isolation smoke tests.
 on:
   push:
-    branches: [main, feature/collector-management-permissions]
+    branches: [main, feature/collector-management-permissions, ci/tenant-isolation-validation]
     paths:
       - "index.html"
       - "scripts/verify-collector-security.mjs"
