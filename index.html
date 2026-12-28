@@ -270,7 +270,7 @@ function getReminderTemplates(){
  const result={...reminderDefaults,...saved};
  const payment='يرجى التسديد عبر Wish Money على الرقم {wish_money_phone}.';
  return Object.fromEntries(Object.entries(result).map(([key,value])=>{
-  let msg=String(value||'').replace(/(Wish Money على الرقم\s*)\\d+/g,'$1{wish_money_phone}');
+  let msg=String(value||'').replace(/(Wish Money على الرقم\s*)\d+/g,'$1{wish_money_phone}');
   if(!msg.includes('{wish_money_phone}'))msg=msg.replace(/\s*(?:نشكر تعاونكم\.?|شكراً[^.]*\.?)*\s*$/,'').trim()+' '+payment;
   if(!/نشكر تعاونكم/.test(msg))msg+=' نشكر تعاونكم.';
   return [key,msg.trim()];
