@@ -177,6 +177,27 @@ begin
   end loop;
 end $$;
 
+-- Security-definer lookup avoids RLS recursion between customers and invoices.
+create or replace function private.collector_can_access_customer(
+  p_customer_id uuid,p_company_id uuid,p_due_only boolean default true
+) returns boolean language sql stable security definer set search_path=''
+as $
+  select exists (
+    select 1 from public.customers c
+    join public.collectors col on col.id=c.collector_id and col.company_id=c.company_id
+    where c.id=p_customer_id and c.company_id=p_company_id
+      and col.auth_user_id=(select auth.uid()) and col.is_active
+      and col.company_id=private.current_company_id()
+      and (not p_due_only or exists (
+        select 1 from public.invoices i where i.customer_id=c.id
+          and i.company_id=c.company_id
+          and coalesce(i.amount_paid,0)<coalesce(i.total,0)
+      ))
+  );
+$;
+revoke all on function private.collector_can_access_customer(uuid,uuid,boolean) from public,anon;
+grant execute on function private.collector_can_access_customer(uuid,uuid,boolean) to authenticated;
+
 -- Company admins and explicit, time-limited platform support sessions may manage
 -- all records in exactly one company. Collectors receive narrowly scoped reads.
 do $$
@@ -198,13 +219,7 @@ create policy collector_read_self on public.collectors for select to authenticat
 using (company_id=private.current_company_id() and auth_user_id=(select auth.uid()) and is_active);
 
 create policy collector_read_assigned_customers on public.customers for select to authenticated
-using (company_id=private.current_company_id() and exists (
-  select 1 from public.collectors c where c.id=customers.collector_id
-    and c.company_id=customers.company_id and c.auth_user_id=(select auth.uid()) and c.is_active
-) and exists (
-  select 1 from public.invoices i where i.customer_id=customers.id
-    and i.company_id=customers.company_id and coalesce(i.amount_paid,0)<coalesce(i.total,0)
-));
+using (private.collector_can_access_customer(id,company_id,true));
 
 create policy collector_read_assigned_services on public.customer_services for select to authenticated
 using (company_id=private.current_company_id() and exists (
@@ -221,11 +236,9 @@ using (company_id=private.current_company_id() and exists (
 ));
 
 create policy collector_read_assigned_due_invoices on public.invoices for select to authenticated
-using (company_id=private.current_company_id() and coalesce(amount_paid,0)<coalesce(total,0)
-  and exists (select 1 from public.customers c join public.collectors col
-    on col.id=c.collector_id and col.company_id=c.company_id
-    where c.id=invoices.customer_id and c.company_id=invoices.company_id
-      and col.auth_user_id=(select auth.uid()) and col.is_active));
+using (company_id=private.current_company_id()
+  and coalesce(amount_paid,0)<coalesce(total,0)
+  and private.collector_can_access_customer(customer_id,company_id,true));
 
 create policy collector_read_assigned_invoice_items on public.invoice_items for select to authenticated
 using (company_id=private.current_company_id() and exists (
@@ -272,13 +285,7 @@ $$;
 create or replace function public.collector_can_view_customer(p_customer_id uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
-  select exists (
-    select 1 from public.customers c
-    where c.id=p_customer_id and c.company_id=private.current_company_id()
-      and c.collector_id=public.current_fawzinet_collector_id()
-      and exists (select 1 from public.invoices i where i.customer_id=c.id
-        and i.company_id=c.company_id and coalesce(i.amount_paid,0)<coalesce(i.total,0))
-  );
+  select private.collector_can_access_customer(p_customer_id,private.current_company_id(),true);
 $$;
 
 create or replace function public.collector_wallet_balance(p_collector_id uuid)
