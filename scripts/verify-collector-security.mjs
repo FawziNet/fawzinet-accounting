@@ -27,7 +27,7 @@ assert.equal(executableSql.test(collectorsSql), false,
 assert.equal(executableSql.test(permissionsSql), false,
   "Legacy collector_permissions.sql must remain non-executable until tenant RLS is ready");
 
-assert.match(provision, /TENANT_AUTHORIZATION_NOT_CONFIGURED/,
+assert.match(app, /const credentialsChanged=!record\.id[\s\S]*?if\(credentialsChanged\)throw new Error\(/,\n  "Collector account changes must fail before any collector row is written while secure provisioning is unavailable");\nassert.doesNotMatch(app, /if\(k===\x27collector\x27&&collectorId\)\{const \{error\}=await db\.functions\.invoke\(\x27create-collector\x27/,\n  "Collector provisioning must not run after mutating a collector row");\n\nassert.match(provision, /TENANT_AUTHORIZATION_NOT_CONFIGURED/,
   "Collector provisioning must fail closed before tenant authorization exists");
 assert.match(provision, /},\s*503\s*\)/,
   "Collector provisioning must return HTTP 503 while tenant authorization is unavailable");
