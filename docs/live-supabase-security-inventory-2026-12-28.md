@@ -91,3 +91,44 @@ The zero receipt count means the current live payment flow is not maintaining ro
 The live `invoices.total` column is an ordinary numeric column in the current schema inventory (not a generated column). Its values currently reconcile to the subtotal/discount/fee formula, but the application/database write path must be inspected to identify which layer maintains that invariant. This is a material difference from an earlier schema snapshot and must be resolved against the live schema before writing migrations.
 
 The missing `reset_subscription_billing` RPC is an unresolved discrepancy between the repository source audit and the live database. Before using that workflow, trace the current UI call and confirm whether it is expected to fail or whether the function exists under a different schema/name. Do not create a replacement RPC based on its name alone.
+
+
+## 9. Additional live privilege and dependency audit — 2026-12-28
+
+A second catalog pass verified the effective table ACLs with `has_table_privilege` and inspected `pg_class.relacl`, routine ACLs, Auth-table triggers, event triggers, and cron schema availability.
+
+### Critical table-privilege finding
+
+The following public business tables still grant `TRUNCATE` and `TRIGGER` to API roles (`anon`, `authenticated`, and `service_role`): 
+- `customers`
+- `collectors`
+- `services`
+- `customer_services`
+- `invoice_items`
+- `receipts`
+- `expenses`
+- `collector_wallet_transactions`
+- `whatsapp_broadcast_logs`
+
+The `invoices` and `payments` tables do not currently grant those two privileges to these roles. Their ACLs are already more restricted.
+
+The `anon` ACL on the affected tables is primarily `Dxtm` (TRUNCATE, REFERENCES, TRIGGER); it does not itself grant ordinary row SELECT/INSERT/UPDATE/DELETE. The `authenticated` ACL generally includes ordinary DML plus `Dxtm`, with effective row access still subject to RLS. The key issue is that PostgreSQL `TRUNCATE` is not governed by row-level security, so RLS must not be treated as protection against this privilege. The TRIGGER table privilege controls permission to create triggers; it is not required for existing triggers to fire during ordinary DML.
+
+A review-only SQL proposal was updated at `supabase/security_hardening_billing_grants.sql` to revoke only `TRUNCATE` and `TRIGGER` from `anon`, `authenticated`, and `service_role` across all 11 public business tables. It preserves existing DML grants and RLS policies. **This proposal has not been executed on Supabase.** Before applying it, verify that no trusted maintenance workflow depends on API-role trigger creation or truncation. After an approved application, run the included `has_table_privilege` verification query and re-test the browser and server workflows.
+
+### Routine ACL and search-path findings
+
+- Six SECURITY DEFINER functions have explicit EXECUTE grants to `authenticated`: `collector_wallet_balance`, `is_fawzinet_admin`, `current_fawzinet_collector_id`, `collector_can_view_customer`, `collector_record_payment`, and `admin_settle_collector`.
+- `prevent_delete_linked_collector()` is SECURITY INVOKER, executable only by postgres in its explicit ACL, but has no pinned `search_path` setting. Its body currently references no non-pg_catalog objects; still harden it in a separately tested change rather than bundling it with the tenant migration.
+- The trigger functions `update_invoice_payment()` and `set_updated_at()` are SECURITY INVOKER with an empty search_path. Existing trigger execution remains independent of callers holding the table-level TRIGGER privilege.
+
+### Auth, event-trigger, and cron metadata
+
+- No non-internal triggers were found on `auth.users` or `auth.identities` in the inspected database.
+- The listed event triggers are Supabase/PostgREST internal maintenance hooks; do not modify them as part of the collector feature.
+- The `cron` schema and `cron.job` relation were not present in this project's queried catalog. No database cron-job inventory can therefore be claimed from this query.
+- No Storage buckets were returned in the earlier Storage inventory. This remains a read-only observation, not proof that external object storage or external WhatsApp provider configuration is absent.
+
+### Current change boundary
+
+The new privilege proposal and this evidence are committed only to `feature/collector-management-permissions`. No SQL was executed against the live project, no grants were changed, and no production data or deployments were modified. Keep PR #7 Draft until the privilege proposal is reviewed, its impact is confirmed, and all required tests are run.
