@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
   if (!collectorId) return json({ error: "collector_id is required" }, 400);
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ error: "Enter a valid collector login email." }, 400);
   }
 
