@@ -114,7 +114,7 @@ The `invoices` and `payments` tables do not currently grant those two privileges
 
 The `anon` ACL on the affected tables is primarily `Dxtm` (TRUNCATE, REFERENCES, TRIGGER); it does not itself grant ordinary row SELECT/INSERT/UPDATE/DELETE. The `authenticated` ACL generally includes ordinary DML plus `Dxtm`, with effective row access still subject to RLS. The key issue is that PostgreSQL `TRUNCATE` is not governed by row-level security, so RLS must not be treated as protection against this privilege. The TRIGGER table privilege controls permission to create triggers; it is not required for existing triggers to fire during ordinary DML.
 
-A review-only SQL proposal was updated at `supabase/security_hardening_billing_grants.sql` to revoke only `TRUNCATE` and `TRIGGER` from `anon`, `authenticated`, and `service_role` across all 11 public business tables. It preserves existing DML grants and RLS policies. **This proposal has not been executed on Supabase.** Before applying it, verify that no trusted maintenance workflow depends on API-role trigger creation or truncation. After an approved application, run the included `has_table_privilege` verification query and re-test the browser and server workflows.
+A review-only SQL proposal was updated at `supabase/security_hardening_billing_grants.sql` to revoke only `TRUNCATE` and `TRIGGER` from `anon`, `authenticated`, and `service_role` across all 11 public business tables. It preserves existing DML grants and RLS policies. **The full 11-table proposal has not been applied as written.** The latest effective-privilege query confirms that `invoices` and `payments` already lack these privileges, consistent with `supabase/README.md` documenting a prior manual hardening limited to those two tables. The other 9 tables listed above still retain the privileges. Before applying it, verify that no trusted maintenance workflow depends on API-role trigger creation or truncation. After an approved application, run the included `has_table_privilege` verification query and re-test the browser and server workflows.
 
 ### Routine ACL and search-path findings
 
@@ -149,3 +149,8 @@ The live public catalog was re-queried after the earlier inventory text was writ
 - The payment RPC remains callable by `authenticated` and does not enforce `allow_partial_collect`; tenant membership is still absent from its authorization path.
 
 This reconciliation is metadata/catalog evidence only. No SQL writes, migration execution, Auth changes, Edge Function deployments, or production releases were performed. The proposed grant hardening remains unexecuted and must be tested in a separate development database before any production decision.
+
+
+### Clarification on partial grant hardening
+
+The repository README records that the TRUNCATE/TRIGGER hardening for `invoices` and `payments` was manually applied to the live project. The latest live ACL query independently confirms those two tables no longer grant these privileges to the inspected API roles. The review-only SQL file covers all 11 tables, but it has not been applied in full: the remaining 9 tables listed above still grant TRUNCATE and TRIGGER to API roles. Do not re-run the full script blindly; first review the remaining service-role dependencies and test the intended grants in a disposable development environment.
