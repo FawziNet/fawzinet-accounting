@@ -38,7 +38,7 @@ end $$;
 insert into public.customers(name) values ('Second ISP Customer');
 -- Company Admin may update only the settings for the company derived from their login.
 select public.update_my_company_settings(
-  '78999999','96170123456','second-isp-instance',
+  '78999999','96170123456','second-isp-instance','second-isp-hypersender',
   '{"outage":"Network outage notice","resolved":"Service restored"}'::jsonb
 );
 do $company_settings_test$
@@ -48,6 +48,7 @@ begin
     where wish_money_phone='78999999'
       and whatsapp_sender_phone='96170123456'
       and whatsapp_provider_instance='second-isp-instance'
+      and whatsapp_secret_name='second-isp-hypersender'
   ) then raise exception 'Company-specific settings were not saved correctly'; end if;
 end $company_settings_test$;
 
