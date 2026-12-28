@@ -8,6 +8,7 @@ on:
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
+      - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - ".github/workflows/collector-security.yml"
   pull_request:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - "supabase/collectors.sql"
       - "supabase/collector_permissions.sql"
       - "supabase/functions/create-collector/**"
+      - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
       - ".github/workflows/collector-security.yml"
 jobs:
   guard:
