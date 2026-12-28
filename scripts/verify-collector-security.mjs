@@ -84,6 +84,10 @@ assert.match(tenancyCutover, /create or replace function public\.platform_create
   "Platform company creation must use an authenticated public RPC boundary");
 assert.match(tenancyCutover, /create or replace function public\.platform_list_companies/,
   "Platform company listing must be protected by the Platform Super Admin role");
+assert.match(tenancyCutover, /create or replace function public\.get_my_company_messaging_profile/,
+  "Active company members may read only their own safe payment phone and message templates");
+assert.match(app, /db\.rpc\('get_my_company_messaging_profile'/,
+  "Collector UI must load its company messaging profile without admin settings access");
 assert.match(tenancyCutover, /create or replace function public\.update_my_company_settings/,
   "Company settings must be updated through a company-admin-only RPC");
 assert.match(createCompany, /caller\.auth\.getUser\(\)/,
