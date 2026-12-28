@@ -20,6 +20,14 @@
 
 begin;
 
+-- Fail closed unless an isolated disposable test session explicitly opts in.
+do $disposable_only$
+begin
+  if current_setting('app.allow_disposable_tenant_cutover', true) is distinct from 'true' then
+    raise exception 'Refusing tenant schema/cutover outside an explicitly authorized disposable test session';
+  end if;
+end $disposable_only$;
+
 create schema if not exists private;
 revoke all on schema private from public;
 revoke all on schema private from anon, authenticated;
