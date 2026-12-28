@@ -250,9 +250,57 @@ function reminderTemplatesEditor(){
  return '<div class="panel" style="margin-top:14px"><h3>قوالب رسائل واتساب</h3><p class="muted">المتغيرات المتاحة: {name} اسم المشترك، {amount} المبلغ المستحق، {date} تاريخ اليوم.</p>'+[['before','قبل موعد التحصيل'],['today','يوم التحصيل'],['late','تذكير بالمبلغ المتأخر']].map(([k,l])=>'<div style="margin:12px 0"><label>'+l+'</label><textarea id="reminder_'+k+'" rows="3">'+esc(t[k])+'</textarea></div>').join('')+'<button onclick="saveReminderTemplates()">حفظ القوالب</button></div>';
 }
 function renderReminders(container){
- title('التذكيرات والقوالب');
- container.innerHTML='<div class="panel"><h3>تذكيرات Pending فقط</h3><p class="muted">اختار نطاق أيام التحصيل. تظهر فقط حسابات Pending غير المدفوعة بالكامل، ولا يظهر أي مشترك دفع.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+reminderDayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+reminderDayOptions(reminderDayTo)+'</select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createReminderList(\'pending\')">إنشاء قائمة Pending</button></div></div>'+reminderTemplatesEditor();
+ title('التذكيرات وإشعارات الشبكة');
+ container.innerHTML='<div class="panel"><h3>تذكيرات Pending فقط</h3><p class="muted">تظهر فقط حسابات Pending غير المدفوعة بالكامل، مع فلتر أيام التحصيل. لا يظهر الدافعون أو أصحاب الدفع الجزئي.</p><div class="filters" style="margin:12px 0;align-items:end"><div><label>من يوم</label><select id="reminderDayFrom">'+reminderDayOptions(reminderDayFrom)+'</select></div><div><label>إلى يوم</label><select id="reminderDayTo">'+reminderDayOptions(reminderDayTo)+'</select></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createReminderList(\'pending\')">إنشاء قائمة Pending</button></div></div>'+reminderTemplatesEditor()+outageMessagesEditor();
 }
+function getOutageTemplates(){
+ const defaults={outage:'مشتركنا العزيز {name}، نحيطكم علماً بوجود عطل في الشبكة، ونعمل على معالجته. سنبلغكم فور عودة الخدمة. شكراً لتفهمكم.',
+ resolved:'مشتركنا العزيز {name}، نعلمكم بأنه تم إصلاح العطل وعادت خدمة الإنترنت إلى العمل. نشكركم على صبركم وتفهمكم.'};
+ let saved={};try{saved=JSON.parse(localStorage.getItem('fawzinet_outage_templates')||'{}')||{};}catch(e){}
+ return {...defaults,...saved};
+}
+function outageMessagesEditor(){
+ const t=getOutageTemplates();
+ return '<div class="panel" style="margin-top:14px"><h3>إشعارات عطل الشبكة — جميع المشتركين</h3><p class="muted">هذه الرسائل منفصلة تماماً عن Pending: تشمل كل المشتركين الفعّالين، سواء دفعوا أو عليهم Pending أو Partial، ولا تعتمد على يوم التحصيل أو حالة الفاتورة.</p><label>رسالة وجود عطل</label><textarea id="outage_template" rows="3">'+esc(t.outage)+'</textarea><label>رسالة انتهاء العطل</label><textarea id="resolved_template" rows="3">'+esc(t.resolved)+'</textarea><p class="muted">المتغير المتاح: {name} اسم المشترك. القوالب تُحفظ على هذا الجهاز والمتصفح.</p><button class="secondary" onclick="saveOutageTemplates()">حفظ رسائل العطل</button><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button onclick="createOutageList(\'outage\')">عرض كل المشتركين لإشعار وجود عطل</button><button class="secondary" onclick="createOutageList(\'resolved\')">عرض كل المشتركين لإشعار انتهاء العطل</button></div></div>';
+}
+window.saveOutageTemplates=()=>{
+ localStorage.setItem('fawzinet_outage_templates',JSON.stringify({outage:$('outage_template')?.value||'',resolved:$('resolved_template')?.value||''}));
+ alert('تم حفظ رسائل العطل على هذا الجهاز والمتصفح.');
+};
+let outageBroadcastRows=[];
+let outageBroadcastKind='outage';
+window.createOutageList=kind=>{
+ if(!['outage','resolved'].includes(kind))return;
+ outageBroadcastKind=kind;
+ outageBroadcastRows=cache.customers.filter(c=>c.is_active!==false).map(c=>({c})).sort((a,b)=>String(a.c.name||'').localeCompare(String(b.c.name||''),'ar'));
+ const rows=outageBroadcastRows;
+ const titleText=kind==='outage'?'إشعار وجود عطل بالشبكة':'إشعار انتهاء العطل وعودة الخدمة';
+ const valid=rows.filter(x=>String(x.c.phone||'').trim()).length;
+ const missing=rows.length-valid;
+ const tableRows=rows.map(({c})=>['<b>'+esc(c.name)+'</b>',esc(c.phone||'—'),String(c.is_active===false?'متوقف':'فعّال'),String(c.phone&&String(c.phone).trim()?'جاهز للإرسال':'لا يوجد رقم')]);
+ $('content').innerHTML='<div class="panel"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3>'+titleText+'</h3><button class="secondary" onclick="render()">رجوع</button></div><p class="muted">القائمة تشمل جميع المشتركين الفعّالين، بغض النظر عن حالة الدفع أو الفاتورة. لا يشمل الأرشيف/الاشتراكات المتوقفة.</p><div class="cards">'+card('كل المشتركين',rows.length)+card('لديهم رقم هاتف',valid,'red')+card('من دون رقم هاتف',missing)+'</div><div style="margin:12px 0"><button '+(valid?'':'disabled')+' onclick="startOutageBroadcast()">إرسال الرسالة إلى جميع أصحاب الأرقام</button></div>'+table(['المشترك','الهاتف','الحالة','حالة الرقم'],tableRows)+'</div>';
+};
+window.startOutageBroadcast=async()=>{
+ const rows=outageBroadcastRows.filter(({c})=>String(c.phone||'').trim());
+ if(!rows.length){alert('لا يوجد مشتركون لديهم رقم هاتف صالح للإرسال.');return;}
+ const templates=getOutageTemplates(),template=String(templates[outageBroadcastKind]||'').trim();
+ if(!template){alert('اكتب نص الرسالة واحفظه قبل الإرسال.');return;}
+ const label=outageBroadcastKind==='outage'?'وجود عطل بالشبكة':'انتهاء العطل وعودة الخدمة';
+ if(!confirm('تأكيد إرسال إشعار '+label+' إلى '+rows.length+' مشتركاً؟ سيتم إرسال رسالة لكل مشترك لديه رقم هاتف، مهما كانت حالة الدفع.'))return;
+ const panel=$('content').querySelector('.panel');let status=$('outageBroadcastStatus');
+ if(!status){status=document.createElement('div');status.id='outageBroadcastStatus';status.className='notice';panel.insertBefore(status,panel.children[2]||null);}
+ let accepted=0,failed=0;
+ for(const {c} of rows){
+  try{
+   const message=template.replaceAll('{name}',c.name||'');
+   await sendWhatsAppMessage({phone:c.phone,message,customer:c,source:'network-outage'});
+   accepted++;
+  }catch(e){failed++;console.warn('Network outage notice failed for '+c.name,e);}
+  status.textContent='قُبل طلب '+accepted+' | فشل '+failed+' من '+rows.length+' — القبول لا يؤكد وصول الرسالة.';
+  await new Promise(resolve=>setTimeout(resolve,650));
+ }
+ alert('انتهت محاولة إرسال إشعار '+label+'. قُبل '+accepted+' طلباً وفشل '+failed+'. قبول الطلب لا يعني تأكيد وصول الرسالة.');
+};
 window.createReminderList=type=>{
  const from=Number($('reminderDayFrom')?.value||reminderDayFrom),to=Number($('reminderDayTo')?.value||reminderDayTo);
  if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to>31||from>to){alert('اختار نطاق أيام صحيح.');return;}
