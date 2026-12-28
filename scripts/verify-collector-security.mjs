@@ -6,6 +6,7 @@ const collectorsSql = read("../supabase/collectors.sql");
 const permissionsSql = read("../supabase/collector_permissions.sql");
 const searchPathHardeningSql = read("../supabase/harden_prevent_delete_linked_collector_search_path.sql");
 const provision = read("../supabase/functions/create-collector/index.ts");
+const tenancyCutover = read("../supabase/review/company_tenancy_cutover.sql");
 const app = read("../index.html");
 assert.doesNotMatch(app, /data-page="whatsapp-broadcast"|page\s*===\s*[\x27"]whatsapp-broadcast[\x27"]|let\s+broadcastSearch\s*=/,
   "WhatsApp Broadcast UI/module must remain removed");
@@ -68,6 +69,16 @@ assert.match(provision, /admin\.auth\.admin\.deleteUser/,
   "Failed database linking must attempt to roll back the newly created Auth user");
 assert.doesNotMatch(provision, /f4de7792-3589-4882-a033-3791fd4d7a9d|56fd8685-73dc-434a-84ac-8897467f558c|741cff89-66fa-45b7-83a2-b37ada8b38ee/,
   "Collector provisioning must not rely on hard-coded administrator UUIDs");
+assert.match(tenancyCutover, /create or replace function public\.create_company_collector/,
+  "The tenant cutover must provide a server-side collector provisioning RPC");
+assert.match(tenancyCutover, /private\.has_company_role\(v_company,array\['company_admin'\]\)/,
+  "Only the authenticated company admin may provision collectors");
+assert.match(tenancyCutover, /p_role is null or p_role not in \('collector','collector_supervisor'\)/,
+  "Collector provisioning must reject company-admin and platform-admin role escalation");
+assert.match(tenancyCutover, /insert into private\.company_memberships\(company_id,user_id,role,is_active,permissions\)/,
+  "Collector provisioning must create a company-scoped membership");
+assert.match(tenancyCutover, /insert into public\.collectors\(company_id,name,phone,is_active,auth_user_id,login_email\)/,
+  "Collector provisioning must link the Auth user to the tenant-scoped collector record");
 
 
 assert.match(app, /const tableHeads=isPartial\?\[.*?\]:\['اسم المشترك','المتبقي عليهم',''\]/,
