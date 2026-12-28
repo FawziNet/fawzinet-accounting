@@ -18,6 +18,8 @@ assert.match(app, /إرسال الإيصال عبر واتساب/,
   "Receipt WhatsApp action must remain available as a separate optional action");
 assert.doesNotMatch(app, /update\(\{\s*amount_paid/,
   "Browser must not compete with the database payment trigger for invoice totals");
+assert.match(app, /let modalSaving=false;[\s\S]*?if\(modalSaving\)return[;\s\S]*?saveButton\.disabled=true[;\s\S]*?finally\{modalSaving=false;saveButton\.disabled=false;/,
+  "Modal save must prevent repeated taps while an asynchronous save is in progress");
 
 const executableSql = /\b(?:CREATE|ALTER|DROP|GRANT|REVOKE)\s+(?:TABLE|POLICY|FUNCTION|ROLE|INDEX|TRIGGER|TYPE|SCHEMA)\b/i;
 assert.equal(executableSql.test(collectorsSql), false,
