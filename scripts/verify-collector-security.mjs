@@ -70,6 +70,8 @@ assert.match(app, /if\(collectorLogin\.email&&collectorLogin\.email!==String\(re
 assert.doesNotMatch(app, /if\(k===\x27collector\x27&&collectorId\)\{const \{error\}=await db\.functions\.invoke\(\x27create-collector\x27/,
   "Collector provisioning must not run after mutating a collector row");
 
+assert.ok(provision.includes('if (!/^\\S+@\\S+\\.\\S+$/.test(email))'),
+  "Collector provisioning must use a valid email-format check");
 assert.match(provision, /caller\.auth\.getUser\(\)/,
   "Collector provisioning must authenticate the caller from the bearer token");
 assert.match(provision, /admin\.auth\.admin\.createUser/,
