@@ -24,7 +24,7 @@ for (const relationship of [
 
 for (const required of [
   "services_company_name_key","invoices_company_invoice_number_key",
-  "payments_company_receipt_number_key","private.enforce_row_company",
+  "payments_company_receipt_number_key","private.enforce_row_company","private.collector_can_access_customer",
   "force row level security","private.platform_create_company",
   "private.platform_start_support_session","private.platform_end_support_session",
   "private.has_collector_permission(v_company,'allow_partial_collect')",
