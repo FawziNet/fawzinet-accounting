@@ -19,6 +19,7 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const hypersenderKey = Deno.env.get("HYPERSENDER_API_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const missingSecrets = [
     !supabaseUrl ? "SUPABASE_URL" : null,
     !anonKey ? "SUPABASE_ANON_KEY" : null,
@@ -49,7 +50,7 @@ Deno.serve(async (req) => {
   // The authenticated user ID is explicitly allow-listed above.
   // No collectors-table lookup is needed for the Fawzinet administrator.
 
-  let body: { phone?: string; message?: string } = {};
+  let body: { phone?: string; message?: string; imageBase64?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
   let phone = String(body.phone || "").replace(/\D/g, "").replace(/^00/, "");
@@ -60,16 +61,62 @@ Deno.serve(async (req) => {
   if (!/^\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
   if (!message || message.length > 4096) return json({ error: "نص الرسالة فارغ أو أطول من الحد المسموح." }, 400);
 
+  let providerUrl = `https://app.hypersender.com/api/whatsapp/v2/${INSTANCE_ID}/send-text-safe`;
+  let providerBody: Record<string, unknown> = { chatId: `${phone}@c.us`, text: message, link_preview: false };
+  if (body.imageBase64) {
+    if (!serviceKey) return json({ error: "Image delivery is not configured on the server." }, 503);
+    const match = String(body.imageBase64).match(/^data:image\\/png;base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return json({ error: "Invalid invoice image format." }, 400);
+    if (match[1].length > 3000000) return json({ error: "Invoice image exceeds the size limit." }, 413);
+    const bytes = Uint8Array.from(atob(match[1]), (char) => char.charCodeAt(0));
+    const bucket = "whatsapp-receipts-private";
+    const headers = { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey };
+    const createBucket = await fetch(`${supabaseUrl}/storage/v1/bucket`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: bucket, name: bucket, public: false, file_size_limit: 2500000, allowed_mime_types: ["image/png"] }),
+    });
+    if (!createBucket.ok && createBucket.status !== 409) {
+      console.error("Private invoice image bucket creation failed:", (await createBucket.text()).slice(0, 400));
+      return json({ error: "Could not prepare private invoice image storage." }, 502);
+    }
+    const objectPath = `invoices/${crypto.randomUUID()}.png`;
+    const upload = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "image/png", "x-upsert": "false" },
+      body: bytes,
+    });
+    if (!upload.ok) {
+      console.error("Invoice image upload failed:", (await upload.text()).slice(0, 400));
+      return json({ error: "Could not save invoice image for WhatsApp delivery." }, 502);
+    }
+    const signed = await fetch(`${supabaseUrl}/storage/v1/object/sign/${bucket}/${objectPath}`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ expiresIn: 900 }),
+    });
+    if (!signed.ok) {
+      console.error("Invoice signed URL failed:", (await signed.text()).slice(0, 400));
+      return json({ error: "Could not create a temporary invoice image link." }, 502);
+    }
+    const signedData = await signed.json();
+    const signedPath = String(signedData.signedURL || signedData.signedUrl || "");
+    if (!signedPath) return json({ error: "No temporary invoice image link was returned." }, 502);
+    const imageUrl = signedPath.startsWith("http") ? signedPath : `${supabaseUrl}/storage/v1${signedPath.startsWith("/") ? signedPath : `/${signedPath}`}`;
+    providerUrl = `https://app.hypersender.com/api/whatsapp/v2/${INSTANCE_ID}/send-image`;
+    providerBody = { chatId: `${phone}@c.us`, url: imageUrl, caption: message };
+  }
+
   let response: Response;
   try {
-    response = await fetch(`https://app.hypersender.com/api/whatsapp/v2/${INSTANCE_ID}/send-text-safe`, {
+    response = await fetch(providerUrl, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${hypersenderKey}`,
         "Content-Type": "application/json",
         "Accept": "application/json",
       },
-      body: JSON.stringify({ chatId: `${phone}@c.us`, text: message, link_preview: false }),
+      body: JSON.stringify(providerBody),
     });
   } catch (error) {
     console.error("Hypersender network request failed:", error);
