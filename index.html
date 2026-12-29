@@ -605,7 +605,7 @@ function drawReceiptImage(p){
  return canvas.toDataURL('image/png');
 }
 function drawInvoiceImage(inv){
- const customer=cache.customers.find(x=>x.id===inv.customer_id),services=cache.customer_services.filter(x=>x.customer_id===inv.customer_id),total=Number(inv.total||0),paid=Number(inv.amount_paid||0),remaining=Math.max(0,total-paid),canvas=document.createElement('canvas');
+ const customer=cache.customers.find(x=>x.id===inv.customer_id),services=cache.customer_services.filter(x=>x.customer_id===inv.customer_id),total=Number(inv.total||0),paid=Number(inv.amount_paid||0),discount=Number(inv.discount_amount||0),remaining=Math.max(0,total-paid),canvas=document.createElement('canvas');
  canvas.width=1000;canvas.height=1800;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1000,1800);
  const grad=ctx.createLinearGradient(0,0,1000,260);grad.addColorStop(0,'#090b10');grad.addColorStop(.72,'#20232b');grad.addColorStop(1,'#a91632');ctx.fillStyle=grad;ctx.fillRect(0,0,1000,300);ctx.fillStyle='#e21e3d';ctx.fillRect(0,286,1000,14);
  ctx.save();ctx.translate(175,145);ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,66,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,28,66,0,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(0,0,66,27,0,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e21e3d';ctx.lineWidth=8;ctx.beginPath();ctx.ellipse(0,0,92,32,-.35,.15,2.9);ctx.stroke();ctx.restore();
@@ -619,11 +619,11 @@ function drawInvoiceImage(inv){
  ctx.fillStyle='#111';ctx.font='700 30px Arial';ctx.textAlign='right';ctx.fillText('الخدمة / التفاصيل',900,900);ctx.textAlign='left';ctx.fillText('القيمة',120,900);
  ctx.strokeStyle='#d9dce2';ctx.beginPath();ctx.moveTo(80,920);ctx.lineTo(920,920);ctx.stroke();
  let y=965;for(const item of services.slice(0,6)){const service=cache.services.find(s=>s.id===item.service_id);ctx.fillStyle='#252832';ctx.font='26px Arial';ctx.textAlign='right';ctx.fillText(String(item.service_name||service?.name||'خدمة').slice(0,34),900,y);ctx.textAlign='left';ctx.fillText(money(item.price||0),120,y);y+=55;}
- if(!services.length){ctx.fillStyle='#555';ctx.font='26px Arial';ctx.textAlign='right';ctx.fillText('اشتراك الإنترنت والخدمات',900,y);ctx.textAlign='left';ctx.fillText(money(total),120,y);y+=55;}
- const summaryY=Math.max(1220,y+40);ctx.fillStyle='#f2f3f5';ctx.fillRect(65,summaryY-55,870,210);
- row('إجمالي الفاتورة',money(total),summaryY,'#171717');row('المبلغ المدفوع',money(paid),summaryY+55,'#16845d');row('المتبقي',money(remaining),summaryY+110,'#a91632');
- ctx.fillStyle='#a91632';ctx.fillRect(65,summaryY+170,870,70);ctx.fillStyle='#fff';ctx.font='700 26px Arial';ctx.textAlign='center';ctx.fillText('Wish Money: '+String(companySettings?.wish_money_phone||'—'),500,summaryY+215);
- ctx.fillStyle='#252832';ctx.font='700 28px Arial';ctx.fillText('شكراً لاختياركم F-K Invoices',500,1710);
+ if(!services.length){ctx.fillStyle='#555';ctx.font='26px Arial';ctx.textAlign='right';ctx.fillText('اشتراك الإنترنت والخدمات',900,y);ctx.textAlign='left';ctx.fillText(money(Number(inv.subtotal||total)),120,y);y+=55;}
+ const summaryY=Math.max(1150,y+35);ctx.fillStyle='#f2f3f5';ctx.fillRect(65,summaryY-55,870,265);
+ row('إجمالي الفاتورة',money(total+discount),summaryY,'#171717');row('الخصم',money(discount),summaryY+50,'#16845d');row('المبلغ بعد الخصم',money(total),summaryY+100,'#171717');row('المبلغ المدفوع',money(paid),summaryY+150,'#16845d');row('المتبقي',money(remaining),summaryY+200,'#a91632');
+ ctx.fillStyle='#a91632';ctx.fillRect(65,summaryY+220,870,65);ctx.fillStyle='#fff';ctx.font='700 26px Arial';ctx.textAlign='center';ctx.fillText('Wish Money: '+String(companySettings?.wish_money_phone||'—'),500,summaryY+263);
+ ctx.fillStyle='#252832';ctx.font='700 28px Arial';ctx.textAlign='center';ctx.fillText('شكراً لاختياركم F-K Invoices',500,1740);
  return canvas.toDataURL('image/png');
 }
 window.sendInvoiceWhatsApp=async id=>{const inv=cache.invoices.find(x=>x.id===id);if(!inv)return;const customer=cache.customers.find(x=>x.id===inv.customer_id);if(!customer?.phone){alert('رقم هاتف المشترك غير موجود في ملفه.');return;}try{const imageBase64=drawInvoiceImage(inv);await sendWhatsAppMessage({phone:customer.phone,message:'فاتورة الاشتراك رقم '+(inv.invoice_number||'')+' — F-K Invoices',customer,source:'invoice',imageBase64});alert('تم قبول طلب إرسال صورة الفاتورة في قائمة الانتظار. هذا لا يؤكد وصولها بعد.');}catch(e){alert('تعذّر إرسال صورة الفاتورة: '+(e.message||e));}};
