@@ -159,7 +159,7 @@ assert.match(app, /delete payload\.total;delete payload\.subscription_months;/,
 const companyAdminBoundary = read("../docs/company-admin-creation-boundary.md");
 assert.match(companyAdminBoundary, /Only the platform owner[\s\S]*?may create an ISP company and assign its initial company administrator/i,
   "Only the platform owner may create ISP companies and assign their initial company admins");
-assert.match(companyAdminBoundary, /Can create, edit, and deactivate \*\*Collector\*\* accounts/i,
+assert.match(companyAdminBoundary, /Can create, edit, and deactivate \*\*Collector\*\*(?: and optional \*\*Collector Supervisor\*\*)? accounts/i,
   "A company admin may manage collectors only");
 assert.match(companyAdminBoundary, /Cannot create another Admin account/i,
   "A company admin must not create another admin");
