@@ -1,0 +1,10 @@
+-- DISABLED — LEGACY SCRIPT IS NOT SAFE TO EXECUTE.
+--
+-- The previous version authorized a fixed list of FawziNet UUIDs and did not
+-- resolve an authenticated user's company membership. It is not a valid
+-- multi-tenant authorization model. This file is intentionally comment-only.
+--
+-- Do not restore executable statements until tenant ownership, active company
+-- membership, platform support sessions, default-deny RLS, and server-side
+-- enforcement of all seven collector permissions are implemented and tested.
+-- See docs/ispinvoices-multitenant-data-model.md.

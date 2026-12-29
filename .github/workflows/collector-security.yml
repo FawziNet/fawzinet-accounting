@@ -1,0 +1,93 @@
+name: Collector security guard
+# Static guards plus tenant-isolation integration tests on disposable PostgreSQL.
+on:
+  push:
+    branches: [main, feature/collector-management-permissions]
+    paths:
+      - "index.html"
+      - "scripts/verify-collector-security.mjs"
+      - "scripts/verify-company-tenancy-phase1.mjs"
+      - "scripts/verify-company-tenancy-phase2-preflight.mjs"
+      - "scripts/verify-company-tenancy-cutover.mjs"
+      - "scripts/tenant-cutover-fixture.sql"
+      - "scripts/tenant-cutover-smoke-test.sql"
+      - "supabase/collectors.sql"
+      - "supabase/collector_permissions.sql"
+      - "supabase/functions/create-collector/**"
+      - "supabase/functions/create-company/**"
+      - "supabase/functions/send-whatsapp/**"
+      - "supabase/review/company_tenancy_phase1.sql"
+      - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
+      - "supabase/review/company_tenancy_cutover.sql"
+      - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
+      - "docs/company-tenancy-phase1.md"
+      - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
+      - "docs/company-tenancy-cutover-2026-12-28.md"
+      - "docs/company-admin-creation-boundary.md"
+      - "docs/whatsapp-delivery-status-audit-2026-12-28.md"
+      - ".github/workflows/collector-security.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "scripts/verify-collector-security.mjs"
+      - "scripts/verify-company-tenancy-phase1.mjs"
+      - "scripts/verify-company-tenancy-phase2-preflight.mjs"
+      - "scripts/verify-company-tenancy-cutover.mjs"
+      - "scripts/tenant-cutover-fixture.sql"
+      - "scripts/tenant-cutover-smoke-test.sql"
+      - "supabase/collectors.sql"
+      - "supabase/collector_permissions.sql"
+      - "supabase/functions/create-collector/**"
+      - "supabase/functions/create-company/**"
+      - "supabase/functions/send-whatsapp/**"
+      - "supabase/review/company_tenancy_phase1.sql"
+      - "supabase/review/company_tenancy_phase2_preflight_readonly.sql"
+      - "supabase/review/company_tenancy_cutover.sql"
+      - "supabase/harden_prevent_delete_linked_collector_search_path.sql"
+      - "docs/company-tenancy-phase1.md"
+      - "docs/company-tenancy-phase2-preflight-2026-12-28.md"
+      - "docs/company-tenancy-cutover-2026-12-28.md"
+      - "docs/company-admin-creation-boundary.md"
+      - "docs/whatsapp-delivery-status-audit-2026-12-28.md"
+      - ".github/workflows/collector-security.yml"
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Build disposable Supabase-like PostgreSQL fixture
+        run: psql -v ON_ERROR_STOP=1 -f scripts/tenant-cutover-fixture.sql
+      - name: Execute tenancy foundation and cutover in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f scripts/tenant-cutover-smoke-test.sql
+      - name: Verify collector security guardrails
+        run: node scripts/verify-collector-security.mjs
+      - name: Verify company tenancy Phase 1 review guard
+        run: node scripts/verify-company-tenancy-phase1.mjs
+      - name: Verify company tenancy Phase 2 read-only preflight
+        run: node scripts/verify-company-tenancy-phase2-preflight.mjs
+      - name: Verify company tenancy cutover draft
+        run: node scripts/verify-company-tenancy-cutover.mjs
