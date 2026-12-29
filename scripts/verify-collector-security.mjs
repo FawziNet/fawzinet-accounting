@@ -94,8 +94,8 @@ assert.match(tenancyCutover, /p_role not in \('collector','collector_supervisor'
   "Collector provisioning may create only Collector or company-scoped Collector Supervisor roles");
 assert.match(tenancyCutover, /Exactly the seven approved boolean switches|Collector permissions must contain exactly the seven approved boolean switches/,
   "Collector provisioning must validate the seven independent boolean switches");
-assert.match(tenancyCutover, /create or replace function public\\.company_admin_list_collectors/);
-assert.match(tenancyCutover, /create or replace function public\\.company_admin_update_collector/);
+assert.match(tenancyCutover, /create or replace function public\.company_admin_list_collectors/);
+assert.match(tenancyCutover, /create or replace function public\.company_admin_update_collector/);
 assert.match(provision, /role !== "collector" && role !== "collector_supervisor"/,
   "Edge Function must allow only the two company-scoped collector roles");
 assert.match(provision, /p_permissions: permissions/,
