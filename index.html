@@ -184,10 +184,10 @@ async function openBulkInvoiceModal(){
 }
 
 
-async function sendWhatsAppMessage({phone,message,customer=null,source='broadcast'}){
+async function sendWhatsAppMessage({phone,message,customer=null,source='broadcast',imageBase64=null}){
  const cleanPhone=String(phone||'').trim();
  if(!cleanPhone)throw new Error('رقم الهاتف غير موجود.');
- const {data,error}=await db.functions.invoke('send-whatsapp',{body:{phone:cleanPhone,message:String(message||'').trim()}});
+ const {data,error}=await db.functions.invoke('send-whatsapp',{body:{phone:cleanPhone,message:String(message||'').trim(),...(imageBase64?{imageBase64}:{})}});
  if(error){
   let detail=error.message||'تعذّر الاتصال بخدمة واتساب.';
   try{
