@@ -19,7 +19,7 @@ Only the platform owner / explicitly authorized **Platform Super Admin** may cre
 
 ## Enforcement requirements
 
-1. Company-admin collector creation may accept only `collector` or the optional company-scoped `collector_supervisor` role. It must reject `company_admin`, `platform_super_admin`, and every other role, even if a caller bypasses the UI.
+1. Company-admin collector creation may accept only `collector` or the optional company-scoped `collector_supervisor` role. It must reject `company_admin`, `platform_super_admin`, and every other role, even if a caller bypasses the UI. The server rejects any role escalation field.
 2. Company admins cannot call membership-invite, role-change, platform-user, or company-creation operations.
 3. The Edge Function derives the company ID from the authenticated caller's active membership and checks that the target collector belongs to that same company.
 4. Only the platform-admin provisioning path may create or assign `company_admin` memberships.
