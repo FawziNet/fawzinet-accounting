@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
   let providerBody: Record<string, unknown> = { chatId: `${phone}@c.us`, text: message, link_preview: false };
   if (body.imageBase64) {
     if (!serviceKey) return json({ error: "Image delivery is not configured on the server." }, 503);
-    const match = String(body.imageBase64).match(/^data:image\\/png;base64,([A-Za-z0-9+/=]+)$/);
+    const match = String(body.imageBase64).match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
     if (!match) return json({ error: "Invalid invoice image format." }, 400);
     if (match[1].length > 3000000) return json({ error: "Invoice image exceeds the size limit." }, 413);
     const bytes = Uint8Array.from(atob(match[1]), (char) => char.charCodeAt(0));
