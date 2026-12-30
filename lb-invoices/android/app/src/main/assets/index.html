@@ -74,7 +74,9 @@ function openCustomer(){
   const name=$('cName').value.trim(),phone=$('cPhone').value.trim(),address=$('cAddress').value.trim(),notes=$('cNotes').value.trim(),collection_day=Number($('cDay').value),service_ids=[...document.querySelectorAll('.cService:checked')].map(x=>x.value);
   if(!name||!collection_day||collection_day<1||collection_day>31)throw new Error('أدخل اسم المشترك ويوم تحصيل صحيحاً.');
   if(!service_ids.length)throw new Error('اختر خدمة واحدة على الأقل.');
-  const discount_percent=Number($('cDiscountPercent').value||0),discount_amount=Number($('cDiscountAmount').value||0);\n  if(discount_percent<0||discount_percent>100||discount_amount<0)throw new Error('تحقق من قيمة الخصم.');\n  const {error}=await db.rpc('lb_create_fawzinet_customer',{p_name:name,p_phone:phone,p_address:address,p_notes:notes,p_collection_day:collection_day,p_service_ids:service_ids,p_discount_percent:discount_percent,p_discount_amount:discount_amount});
+  const discount_percent=Number($('cDiscountPercent').value||0),discount_amount=Number($('cDiscountAmount').value||0);
+  if(discount_percent<0||discount_percent>100||discount_amount<0)throw new Error('تحقق من قيمة الخصم.' );
+  const {error}=await db.rpc('lb_create_fawzinet_customer',{p_name:name,p_phone:phone,p_address:address,p_notes:notes,p_collection_day:collection_day,p_service_ids:service_ids,p_discount_percent:discount_percent,p_discount_amount:discount_amount});
   if(error)throw error;
   await load();closeModal();
  })}
