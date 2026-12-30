@@ -1,0 +1,35 @@
+name: Build LB Invoices Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [lb-invoices-build]
+    paths:
+      - 'lb-invoices/android/**'
+      - '.github/workflows/build-lb-invoices-android.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build debug APK
+        working-directory: lb-invoices/android
+        run: gradle assembleDebug
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LB-Invoices-Android-APK
+          path: lb-invoices/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
