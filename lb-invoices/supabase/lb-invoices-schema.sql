@@ -46,8 +46,13 @@ create policy lb_customers_owner_all on public.lb_customers for all to authentic
 drop policy if exists lb_invoices_owner_all on public.lb_invoices;
 create policy lb_invoices_owner_all on public.lb_invoices for all to authenticated using ((select auth.uid())=owner_id) with check ((select auth.uid())=owner_id);
 drop policy if exists lb_payments_owner_all on public.lb_payments;
-create policy lb_payments_owner_all on public.lb_payments for all to authenticated using ((select auth.uid())=owner_id) with check ((select auth.uid())=owner_id);
-grant select,insert,update,delete on public.lb_customers,public.lb_invoices,public.lb_payments to authenticated;
+drop policy if exists lb_payments_owner_select on public.lb_payments;
+drop policy if exists lb_payments_owner_insert on public.lb_payments;
+create policy lb_payments_owner_select on public.lb_payments for select to authenticated using ((select auth.uid())=owner_id);
+create policy lb_payments_owner_insert on public.lb_payments for insert to authenticated with check ((select auth.uid())=owner_id);
+grant select,insert,update,delete on public.lb_customers,public.lb_invoices to authenticated;
+grant select,insert on public.lb_payments to authenticated;
+revoke update,delete on public.lb_payments from authenticated;
 
 create or replace function public.lb_recalculate_invoice_paid()
 returns trigger language plpgsql security invoker set search_path = ''
