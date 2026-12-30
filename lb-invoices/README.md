@@ -7,6 +7,8 @@ Independent invoice and collection application scaffold, isolated in the `lb-inv
 - Dashboard counts: overdue customers, pending customers, and partially paid customers.
 - Customer records with name/phone search.
 - Invoice creation, payment collection, remaining-balance tracking, and partial-payment list.
+- Search by subscriber name or phone in every list, including dashboard balances, invoices, customers, and receipts.
+- Searchable payment receipt history with a print-ready receipt.
 - Overdue reminder batch action calling the existing Supabase Edge Function `send-whatsapp` used by FawziNet. A successful function response means accepted by the sender, not confirmed delivered.
 
 ## Backend setup
@@ -16,4 +18,4 @@ Independent invoice and collection application scaffold, isolated in the `lb-inv
 4. Deploy this folder as a separate Vercel project with Root Directory set to `lb-invoices`.
 
 ## Important
-This is the first implementation scaffold, not a production-certified release. Verify schema, authentication, WhatsApp sender behavior, and payment flows in a safe test account before real use.
+This is the first implementation scaffold, not a production-certified release. Verify authentication, WhatsApp sender permissions, and payment flows in a safe test account before real use. The database also enforces that each payment belongs to the same customer as its invoice.
