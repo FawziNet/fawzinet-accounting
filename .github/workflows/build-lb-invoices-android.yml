@@ -35,3 +35,5 @@ jobs:
           retention-days: 30
 
 # Rebuild APK after correcting Lebanon branding and showing all customers.
+
+# Rebuild with the latest subscriber integration, discounts, and collection safeguards.
