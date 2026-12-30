@@ -33,3 +33,5 @@ jobs:
           path: lb-invoices/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+# Rebuild after bundling the interface locally in the Android APK.
