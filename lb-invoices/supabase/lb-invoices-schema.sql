@@ -6,7 +6,8 @@ create table if not exists public.lb_customers (
   phone text,
   monthly_fee numeric(12,2) not null default 0 check (monthly_fee >= 0),
   due_day smallint not null default 1 check (due_day between 1 and 28),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique(owner_id, id)
 );
 create table if not exists public.lb_invoices (
   id uuid primary key default gen_random_uuid(),
@@ -18,7 +19,9 @@ create table if not exists public.lb_invoices (
   amount numeric(12,2) not null check (amount > 0),
   paid_amount numeric(12,2) not null default 0 check (paid_amount >= 0 and paid_amount <= amount),
   created_at timestamptz not null default now(),
-  unique(owner_id, invoice_number)
+  unique(owner_id, invoice_number),
+  unique(owner_id, id),
+  foreign key (owner_id, customer_id) references public.lb_customers(owner_id, id) on delete restrict
 );
 create table if not exists public.lb_payments (
   id uuid primary key default gen_random_uuid(),
@@ -28,7 +31,9 @@ create table if not exists public.lb_payments (
   amount numeric(12,2) not null check (amount > 0),
   payment_method text not null default 'cash' check (payment_method in ('cash','wish_money','other')),
   paid_at date not null default current_date,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (owner_id, invoice_id) references public.lb_invoices(owner_id, id) on delete restrict,
+  foreign key (owner_id, customer_id) references public.lb_customers(owner_id, id) on delete restrict
 );
 create index if not exists lb_invoices_owner_due_idx on public.lb_invoices(owner_id,due_date);
 create index if not exists lb_invoices_customer_idx on public.lb_invoices(customer_id);
