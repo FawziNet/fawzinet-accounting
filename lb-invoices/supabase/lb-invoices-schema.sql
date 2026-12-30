@@ -21,6 +21,7 @@ create table if not exists public.lb_invoices (
   created_at timestamptz not null default now(),
   unique(owner_id, invoice_number),
   unique(owner_id, id),
+  unique(owner_id, id, customer_id),
   foreign key (owner_id, customer_id) references public.lb_customers(owner_id, id) on delete restrict
 );
 create table if not exists public.lb_payments (
@@ -33,6 +34,7 @@ create table if not exists public.lb_payments (
   paid_at date not null default current_date,
   created_at timestamptz not null default now(),
   foreign key (owner_id, invoice_id) references public.lb_invoices(owner_id, id) on delete restrict,
+  foreign key (owner_id, invoice_id, customer_id) references public.lb_invoices(owner_id, id, customer_id) on delete restrict,
   foreign key (owner_id, customer_id) references public.lb_customers(owner_id, id) on delete restrict
 );
 create index if not exists lb_invoices_owner_due_idx on public.lb_invoices(owner_id,due_date);
