@@ -34,4 +34,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-# Rebuild after bundling the interface locally in the Android APK.
+# Rebuild APK after correcting Lebanon branding and showing all customers.
