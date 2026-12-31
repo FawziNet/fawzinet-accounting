@@ -203,8 +203,10 @@ window.previewGreetingCard=async function(file){
  try{
   const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('تعذرت قراءة الصورة.'));reader.readAsDataURL(file);});
   const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(new Error('تعذّر فتح الصورة.'));el.src=data;});
-  const canvas=document.createElement('canvas');const scale=Math.min(1,900/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0);
+  const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1500;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  const scale=Math.min(1120/img.naturalWidth,1120/img.naturalHeight);const drawWidth=Math.max(1,Math.round(img.naturalWidth*scale));const drawHeight=Math.max(1,Math.round(img.naturalHeight*scale));
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,Math.round((canvas.width-drawWidth)/2),Math.round((canvas.height-drawHeight)/2),drawWidth,drawHeight);
   greetingCardDataUrl=canvas.toDataURL('image/png');
   $('greetingCardPreview').innerHTML='<img src="'+greetingCardDataUrl+'" alt="بطاقة المعايدة" style="max-width:100%;max-height:420px;object-fit:contain;border-radius:8px">';
   const b=$('greetingSend');if(b)b.disabled=!greetingRecipients().length;
