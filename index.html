@@ -189,7 +189,7 @@ async function openBulkInvoiceModal(){
 
 let greetingCardDataUrl='';
 let greetingAudience='all';
-function greetingRecipients(){return cache.customers.filter(c=>!!String(c.phone||'').trim()&&(greetingAudience==='active'?c.is_active!==false:true));}
+function greetingRecipients(){return cache.customers.filter(c=>!!String(c.phone||'').trim()&&c.whatsapp_opt_out!==true&&(greetingAudience==='active'?c.is_active!==false:true));}
 function renderGreetingBroadcast(container){
  title('معايدة المشتركين');
  const recipients=greetingRecipients();
