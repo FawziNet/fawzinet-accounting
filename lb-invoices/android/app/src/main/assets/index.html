@@ -76,3 +76,4 @@ $('loginBtn').onclick=async()=>{const b=$('loginBtn');b.disabled=true;$('loginSt
 $('logout').onclick=async()=>{await db.auth.signOut();user=null;$('app').classList.add('hidden');$('login').classList.remove('hidden')};
 (async()=>{const {data}=await db.auth.getSession();if(data.session){user=data.session.user;try{await load();$('login').classList.add('hidden');$('app').classList.remove('hidden')}catch(e){$('loginStatus').textContent='تعذّر تحميل البيانات: '+e.message}}})();
 </script></body></html>
+<!-- FawziNet sync build verification -->
