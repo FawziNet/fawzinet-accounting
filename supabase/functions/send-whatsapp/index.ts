@@ -43,20 +43,102 @@ Deno.serve(async (req) => {
   }
   const { data: { user: caller }, error: authError } = callerResult;
   if (authError || !caller) return json({ error: "Invalid session", detail: authError?.message || null, stage: "auth_validation" }, 401);
-  if (caller.id !== ADMIN_USER_ID) {
-    return json({ error: "Only the Fawzinet administrator can send WhatsApp messages." }, 403);
-  }
-
-  // The authenticated user ID is explicitly allow-listed above.
-  // No collectors-table lookup is needed for the Fawzinet administrator.
-
-  let body: { phone?: string; message?: string; imageBase64?: string } = {};
+  let body: { phone?: string; message?: string; imageBase64?: string; paymentId?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
-  let phone = String(body.phone || "").replace(/\D/g, "").replace(/^00/, "");
-  if (phone.startsWith("0")) phone = "961" + phone.slice(1);
-  else if (phone.length === 8) phone = "961" + phone;
-  const message = String(body.message || "").trim();
+  let phone = "";
+  let message = "";
+  if (body.paymentId) {
+    // FawziNet collectors may send only a receipt for a payment recorded
+    // through collector_record_payment and owned by their active collector account.
+    let sourceReceiptHandled = false;
+    if (serviceKey) {
+      const adminClient = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: collector } = await adminClient
+        .from("collectors")
+        .select("id")
+        .eq("auth_user_id", caller.id)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (collector) {
+        const { data: sourcePayment } = await callerClient
+          .from("payments")
+          .select("id, invoice_id, amount, payment_date, method, receipt_number, collector_id")
+          .eq("id", body.paymentId)
+          .eq("collector_id", collector.id)
+          .maybeSingle();
+        if (sourcePayment) {
+          const [{ data: invoice, error: invoiceError }, { data: customer, error: customerError }] = await Promise.all([
+            adminClient.from("invoices").select("invoice_number,total,amount_paid,customer_id").eq("id", sourcePayment.invoice_id).maybeSingle(),
+            adminClient.from("customers").select("name,phone").eq("id", (await adminClient.from("invoices").select("customer_id").eq("id", sourcePayment.invoice_id).maybeSingle()).data?.customer_id || "").maybeSingle(),
+          ]);
+          if (invoiceError || customerError || !invoice || !customer) {
+            return json({ error: "Could not verify the FawziNet payment receipt." }, 403);
+          }
+          phone = String(customer.phone || "").replace(/\\D/g, "").replace(/^00/, "");
+          if (phone.startsWith("0")) phone = "961" + phone.slice(1);
+          else if (phone.length === 8) phone = "961" + phone;
+          const remaining = Math.max(0, Number(invoice.total || 0) - Number(invoice.amount_paid || 0));
+          message = [
+            "مرحباً " + customer.name + "،",
+            "تم استلام دفعتكم بنجاح.",
+            "رقم الفاتورة: " + invoice.invoice_number,
+            "رقم الإيصال: " + (sourcePayment.receipt_number || sourcePayment.id),
+            "المبلغ المقبوض: $" + Number(sourcePayment.amount).toFixed(2),
+            "طريقة الدفع: " + String(sourcePayment.method || "نقداً"),
+            "تاريخ القبض: " + String(sourcePayment.payment_date || ""),
+            "الرصيد المتبقي على الفاتورة: $" + remaining.toFixed(2),
+            "شكراً لكم — FawziNet",
+          ].join("\\n");
+          sourceReceiptHandled = true;
+        }
+      }
+    }
+
+    if (!sourceReceiptHandled) {
+      // Retain compatibility with the existing standalone LB payment receipt flow.
+      const { data: payment, error: paymentError } = await callerClient
+        .from("lb_payments")
+        .select("id, owner_id, invoice_id, customer_id, amount, payment_method, paid_at")
+        .eq("id", body.paymentId)
+        .eq("owner_id", caller.id)
+        .maybeSingle();
+      if (paymentError || !payment) return json({ error: "Payment receipt not found or not authorized." }, 403);
+
+      const [{ data: customer, error: customerError }, { data: invoice, error: invoiceError }] = await Promise.all([
+        callerClient.from("lb_customers").select("name, phone").eq("id", payment.customer_id).eq("owner_id", caller.id).maybeSingle(),
+        callerClient.from("lb_invoices").select("invoice_number, amount, paid_amount").eq("id", payment.invoice_id).eq("owner_id", caller.id).maybeSingle(),
+      ]);
+      if (customerError || invoiceError || !customer || !invoice) {
+        return json({ error: "Could not verify the customer and invoice for this receipt." }, 403);
+      }
+      phone = String(customer.phone || "").replace(/\\D/g, "").replace(/^00/, "");
+      if (phone.startsWith("0")) phone = "961" + phone.slice(1);
+      else if (phone.length === 8) phone = "961" + phone;
+      const remaining = Math.max(0, Number(invoice.amount || 0) - Number(invoice.paid_amount || 0));
+      const methodLabels: Record<string, string> = { cash: "نقداً", wish_money: "Wish Money", other: "أخرى" };
+      message = [
+        "مرحباً " + customer.name + "،",
+        "تم استلام دفعتكم بنجاح.",
+        "رقم الفاتورة: " + invoice.invoice_number,
+        "المبلغ المقبوض: $" + Number(payment.amount).toFixed(2),
+        "طريقة الدفع: " + (methodLabels[payment.payment_method] || payment.payment_method),
+        "تاريخ القبض: " + payment.paid_at,
+        "الرصيد المتبقي على الفاتورة: $" + remaining.toFixed(2),
+        "شكراً لكم — LB Invoices 🇱🇧",
+      ].join("\\n");
+    }
+  } else if (caller.id === ADMIN_USER_ID) {
+    // Preserve the existing FawziNet administrator sending behavior.
+    phone = String(body.phone || "").replace(/\D/g, "").replace(/^00/, "");
+    if (phone.startsWith("0")) phone = "961" + phone.slice(1);
+    else if (phone.length === 8) phone = "961" + phone;
+    message = String(body.message || "").trim();
+  } else {
+    return json({ error: "This account can send only payment receipt messages after a recorded LB payment." }, 403);
+  }
 
   if (!/^\d{10,15}$/.test(phone)) return json({ error: "رقم هاتف المشترك غير صالح أو غير مكتمل." }, 400);
   if (!message || message.length > 4096) return json({ error: "نص الرسالة فارغ أو أطول من الحد المسموح." }, 400);
@@ -71,15 +153,8 @@ Deno.serve(async (req) => {
     const bytes = Uint8Array.from(atob(match[1]), (char) => char.charCodeAt(0));
     const bucket = "whatsapp-receipts-private";
     const headers = { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey };
-    const createBucket = await fetch(`${supabaseUrl}/storage/v1/bucket`, {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: bucket, name: bucket, public: false, file_size_limit: 2500000, allowed_mime_types: ["image/png"] }),
-    });
-    if (!createBucket.ok && createBucket.status !== 409) {
-      console.error("Private invoice image bucket creation failed:", (await createBucket.text()).slice(0, 400));
-      return json({ error: "Could not prepare private invoice image storage." }, 502);
-    }
+    // The private bucket is provisioned already. Do not recreate it on every send;
+    // Supabase may return a conflict/bad-request for an existing bucket.
     const objectPath = `invoices/${crypto.randomUUID()}.png`;
     const upload = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`, {
       method: "POST",
