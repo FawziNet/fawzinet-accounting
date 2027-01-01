@@ -190,7 +190,8 @@ saveHandler=async()=>{const fd=new FormData(form);const data=Object.fromEntries(
    if(!email)throw new Error('أدخل إيميل الدخول الخاص بالجابي.');
    if(newPassword.length<8)throw new Error('كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
    if(record.is_active===false){const {error}=await db.from('collectors').update({is_active:true}).eq('id',record.id);if(error)throw error;}
-   await invokeProvision({collector_id:record.id,email,password:newPassword});
+   try{await invokeProvision({collector_id:record.id,email,password:newPassword});}
+   catch(e){if(record.is_active===false){const {error:restoreError}=await db.from('collectors').update({is_active:false}).eq('id',record.id);if(restoreError)throw new Error((e.message||e)+' — وتعذّر إعادة حالة الجابي المتوقف: '+restoreError.message);}throw e;}
   }
   const {error}=await db.from('collectors').update({...collectorData,login_email:email||record.login_email||null}).eq('id',record.id);
   if(error)throw error;
