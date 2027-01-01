@@ -162,21 +162,7 @@ saveHandler=async()=>{const fd=new FormData(form);const data=Object.fromEntries(
  if(!record.id){
   if(!email)throw new Error('أدخل إيميل الدخول الخاص بالجابي.');
   if(password.length<8)throw new Error('كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
-  const {data:created,error:createRowError}=await db.from('collectors').insert({...collectorData,is_active:true,login_email:null,auth_user_id:null}).select().single();
-  if(createRowError)throw createRowError;
-  if(!created?.id)throw new Error('قاعدة البيانات لم تؤكد إنشاء سجل الجابي.');
-  let provisioned=false;
-  try{await invokeProvision({collector_id:created.id,email,password});provisioned=true;}
-  catch(e){
-   const {data:check}=await db.from('collectors').select('id,auth_user_id,login_email').eq('id',created.id).maybeSingle();
-   if(check?.auth_user_id&&String(check.login_email||'').toLowerCase()===email)provisioned=true;
-   else{
-    const {error:rollbackError}=await db.from('collectors').delete().eq('id',created.id);
-    throw new Error((e.message||e)+(rollbackError?' — وتعذّر التراجع التلقائي عن سجل الجابي: '+rollbackError.message:' — تم التراجع عن سجل الجابي الجديد.'));
-   }
-  }
-  if(!provisioned)throw new Error('لم يتم تأكيد حساب الدخول.');
-  if(!desiredActive){const {error}=await db.from('collectors').update({is_active:false}).eq('id',created.id);if(error)throw new Error('تم إنشاء حساب الجابي لكن تعذّر إيقافه: '+error.message);}
+  await invokeProvision({action:'create_collector',...collectorData,email,password});
  }else{
   const oldEmail=String(record.login_email||'').trim().toLowerCase();
   const emailChanged=!!email&&email!==oldEmail;
@@ -189,12 +175,9 @@ saveHandler=async()=>{const fd=new FormData(form);const data=Object.fromEntries(
   }else if(!record.auth_user_id&&(email||newPassword)){
    if(!email)throw new Error('أدخل إيميل الدخول الخاص بالجابي.');
    if(newPassword.length<8)throw new Error('كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
-   if(record.is_active===false){const {error}=await db.from('collectors').update({is_active:true}).eq('id',record.id);if(error)throw error;}
-   try{await invokeProvision({collector_id:record.id,email,password:newPassword});}
-   catch(e){if(record.is_active===false){const {error:restoreError}=await db.from('collectors').update({is_active:false}).eq('id',record.id);if(restoreError)throw new Error((e.message||e)+' — وتعذّر إعادة حالة الجابي المتوقف: '+restoreError.message);}throw e;}
+   await invokeProvision({collector_id:record.id,email,password:newPassword});
   }
-  const {error}=await db.from('collectors').update({...collectorData,login_email:email||record.login_email||null}).eq('id',record.id);
-  if(error)throw error;
+  await invokeProvision({action:'update_collector',collector_id:record.id,...collectorData});
  }
 }else if(k==='service'&&record.id){const {error}=await db.from('services').update(payload).eq('id',record.id);if(error)throw error;}else if(k!=='customer'){const {data:res,error}=await db.from(({service:'services',invoice:'invoices',payment:'payments',expense:'expenses'})[k]).insert(payload).select().single();if(error)throw error;if(!res||!res.id)throw new Error('قاعدة البيانات لم تؤكد إنشاء السجل. لم يتم إغلاق نافذة الحفظ.');if(k==='payment')savedPayment=res;if(k==='invoice'){cache.invoices=[res,...cache.invoices.filter(x=>x.id!==res.id)];}}
 if(k==='payment'){const inv=cache.invoices.find(x=>x.id===payload.invoice_id);if(inv){const paid=Number(inv.amount_paid||0)+payload.amount;const {error:e}=await db.from('invoices').update({amount_paid:paid,status:paid>=Number(inv.total)?'paid':'partial'}).eq('id',inv.id);if(e)throw e;}}
