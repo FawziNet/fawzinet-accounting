@@ -70,14 +70,19 @@ Deno.serve(async (req) => {
           .eq("collector_id", collector.id)
           .maybeSingle();
         if (sourcePayment) {
-          const [{ data: invoice, error: invoiceError }, { data: customer, error: customerError }] = await Promise.all([
-            adminClient.from("invoices").select("invoice_number,total,amount_paid,customer_id").eq("id", sourcePayment.invoice_id).maybeSingle(),
-            adminClient.from("customers").select("name,phone").eq("id", (await adminClient.from("invoices").select("customer_id").eq("id", sourcePayment.invoice_id).maybeSingle()).data?.customer_id || "").maybeSingle(),
-          ]);
-          if (invoiceError || customerError || !invoice || !customer) {
-            return json({ error: "Could not verify the FawziNet payment receipt." }, 403);
-          }
-          phone = String(customer.phone || "").replace(/\\D/g, "").replace(/^00/, "");
+          const { data: invoice, error: invoiceError } = await adminClient
+            .from("invoices")
+            .select("invoice_number,total,amount_paid,customer_id")
+            .eq("id", sourcePayment.invoice_id)
+            .maybeSingle();
+          if (invoiceError || !invoice) return json({ error: "Could not verify the FawziNet invoice." }, 403);
+          const { data: customer, error: customerError } = await adminClient
+            .from("customers")
+            .select("name,phone")
+            .eq("id", invoice.customer_id)
+            .maybeSingle();
+          if (customerError || !customer) return json({ error: "Could not verify the FawziNet customer." }, 403);
+          phone = String(customer.phone || "").replace(/\D/g, "").replace(/^00/, "");
           if (phone.startsWith("0")) phone = "961" + phone.slice(1);
           else if (phone.length === 8) phone = "961" + phone;
           const remaining = Math.max(0, Number(invoice.total || 0) - Number(invoice.amount_paid || 0));
@@ -91,7 +96,7 @@ Deno.serve(async (req) => {
             "تاريخ القبض: " + String(sourcePayment.payment_date || ""),
             "الرصيد المتبقي على الفاتورة: $" + remaining.toFixed(2),
             "شكراً لكم — FawziNet",
-          ].join("\\n");
+          ].join("\n");
           sourceReceiptHandled = true;
         }
       }
@@ -114,7 +119,7 @@ Deno.serve(async (req) => {
       if (customerError || invoiceError || !customer || !invoice) {
         return json({ error: "Could not verify the customer and invoice for this receipt." }, 403);
       }
-      phone = String(customer.phone || "").replace(/\\D/g, "").replace(/^00/, "");
+      phone = String(customer.phone || "").replace(/\D/g, "").replace(/^00/, "");
       if (phone.startsWith("0")) phone = "961" + phone.slice(1);
       else if (phone.length === 8) phone = "961" + phone;
       const remaining = Math.max(0, Number(invoice.amount || 0) - Number(invoice.paid_amount || 0));
@@ -128,7 +133,7 @@ Deno.serve(async (req) => {
         "تاريخ القبض: " + payment.paid_at,
         "الرصيد المتبقي على الفاتورة: $" + remaining.toFixed(2),
         "شكراً لكم — LB Invoices 🇱🇧",
-      ].join("\\n");
+      ].join("\n");
     }
   } else if (caller.id === ADMIN_USER_ID) {
     // Preserve the existing FawziNet administrator sending behavior.
